@@ -265,7 +265,7 @@ function CompanyCard({ c }: { c: Company }) {
           {c.interview && (
             <Link href={`/interview?company=${c.id}`} className="rounded-xl border border-violet-400/35 bg-violet-500/[0.07] px-3.5 py-2.5 transition hover:border-violet-400/70">
               <span className="block text-[13px] font-semibold text-white">{c.name}-style mock interview</span>
-              <span className="block text-[11.5px] text-white/55">Disha asks the kind of questions {c.name} is known for</span>
+              <span className="block text-[11.5px] text-white/55">Asha asks the kind of questions {c.name} is known for</span>
             </Link>
           )}
         </div>
