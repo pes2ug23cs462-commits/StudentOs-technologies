@@ -69,6 +69,35 @@ export const CODING_COMPANIES: CodingCompany[] = [
   { id: "morganstanley", name: "Morgan Stanley", website: "morganstanley.com", kind: "Product", focus: ["Dynamic programming", "Math", "Recursion", "Array"] },
 ];
 
+/** Companies outside IT, for the company prep page (no coding set). Sector decides the
+    roles we suggest and the interview style. */
+export type Sector = "IT services" | "Product / tech" | "Core engineering" | "Banking & finance" | "Consulting & audit" | "FMCG & business";
+export const OTHER_SECTOR_COMPANIES: { id: string; name: string; website: string; sector: Sector }[] = [
+  { id: "bosch", name: "Bosch", website: "bosch.in", sector: "Core engineering" },
+  { id: "siemens", name: "Siemens", website: "siemens.com", sector: "Core engineering" },
+  { id: "lt", name: "Larsen & Toubro (L&T)", website: "larsentoubro.com", sector: "Core engineering" },
+  { id: "tatamotors", name: "Tata Motors", website: "tatamotors.com", sector: "Core engineering" },
+  { id: "mahindra", name: "Mahindra & Mahindra", website: "mahindra.com", sector: "Core engineering" },
+  { id: "tatasteel", name: "Tata Steel", website: "tatasteel.com", sector: "Core engineering" },
+  { id: "honeywell", name: "Honeywell", website: "honeywell.com", sector: "Core engineering" },
+  { id: "abb", name: "ABB", website: "abb.com", sector: "Core engineering" },
+  { id: "schneider", name: "Schneider Electric", website: "se.com", sector: "Core engineering" },
+  { id: "reliance", name: "Reliance Industries", website: "ril.com", sector: "Core engineering" },
+  { id: "icici", name: "ICICI Bank", website: "icicibank.com", sector: "Banking & finance" },
+  { id: "hdfcbank", name: "HDFC Bank", website: "hdfcbank.com", sector: "Banking & finance" },
+  { id: "axis", name: "Axis Bank", website: "axisbank.com", sector: "Banking & finance" },
+  { id: "kotak", name: "Kotak Mahindra Bank", website: "kotak.com", sector: "Banking & finance" },
+  { id: "bajajfinserv", name: "Bajaj Finserv", website: "bajajfinserv.in", sector: "Banking & finance" },
+  { id: "pwc", name: "PwC", website: "pwc.in", sector: "Consulting & audit" },
+  { id: "musigma", name: "Mu Sigma", website: "mu-sigma.com", sector: "Consulting & audit" },
+  { id: "zs", name: "ZS Associates", website: "zs.com", sector: "Consulting & audit" },
+  { id: "hul", name: "Hindustan Unilever", website: "hul.co.in", sector: "FMCG & business" },
+  { id: "itc", name: "ITC", website: "itcportal.com", sector: "FMCG & business" },
+  { id: "asianpaints", name: "Asian Paints", website: "asianpaints.com", sector: "FMCG & business" },
+  { id: "nestle", name: "Nestlé India", website: "nestle.in", sector: "FMCG & business" },
+  { id: "amazonops", name: "Amazon (operations & business roles)", website: "amazon.jobs", sector: "FMCG & business" },
+];
+
 /** Any other company the student types in: id "x-<name>", default focus for its kind. */
 export function customCompany(name: string, kind: CompanyKind): CodingCompany {
   const clean = name.replace(/\s+/g, " ").trim().slice(0, 40);
@@ -77,7 +106,7 @@ export function customCompany(name: string, kind: CompanyKind): CodingCompany {
 }
 
 /** A company id the server accepts: one from the list, or a typed-in "x-…" one. */
-export const validCompanyId = (id: string) => CODING_COMPANIES.some((c) => c.id === id) || /^x-[a-z0-9][a-z0-9-]{1,39}$/.test(id);
+export const validCompanyId = (id: string) => CODING_COMPANIES.some((c) => c.id === id) || OTHER_SECTOR_COMPANIES.some((c) => c.id === id) || /^x-[a-z0-9][a-z0-9-]{1,39}$/.test(id);
 
 /** How many of each level we suggest: service companies' rounds are mostly easier, product companies' harder. */
 export const MIX: Record<CompanyKind, Record<Level, number>> = {

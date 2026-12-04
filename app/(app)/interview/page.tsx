@@ -33,7 +33,7 @@ import { saveRecording } from "@/lib/recordings";
 import { wantsCoding } from "@/lib/coding/use-coding";
 import { LANG_LABEL as CODE_LANG_LABEL, type Lang, type Level, type Problem } from "@/lib/coding/types";
 import type { StudySession } from "@/lib/types";
-import { COMPANIES } from "@/lib/placement-prep";
+import { ROLES, SECTORS, hubCompany, interviewStyle, otherCompany, type Sector } from "@/lib/company-hub";
 
 type Phase = "setup" | "preparing" | "live" | "scoring" | "result" | "coding" | "coding-scoring" | "ended";
 
@@ -266,15 +266,16 @@ export default function InterviewPage() {
     const r = p.get("role")?.trim().slice(0, 80);
     const k = p.get("kind");
     const co = p.get("company")?.trim().slice(0, 60);
-    // /interview?company=tcs from Placement → Companies: a mock in that company's usual style
-    const known = !r && co ? COMPANIES.find((c) => c.id === co && c.interview) : undefined;
-    if (known?.interview) {
-      setRole(`${known.interview.role} at ${known.name}`);
+    // /interview?company=bosch&role=… from Placement → Companies: a mock in that company's usual style
+    const typed = p.get("name")?.trim().slice(0, 40);
+    const hub = co ? (hubCompany(co) ?? (co.startsWith("x-") && typed ? otherCompany(typed, (SECTORS as string[]).includes(p.get("sector") ?? "") ? (p.get("sector") as Sector) : "IT services") : undefined)) : undefined;
+    if (hub) {
+      const rr = r || hub.known?.interview?.role || ROLES[hub.sector][0];
+      setRole(`${rr} at ${hub.name}`);
       setCustomRole(true);
-      setCompanyStyle({ name: known.name, how: known.interview.how });
-      setKind("role");
-    }
-    if (r) {
+      setCompanyStyle({ name: hub.name, how: interviewStyle(hub, rr) });
+      if (!k) setKind("role");
+    } else if (r) {
       setRole(co ? `${r} at ${co}` : r);
       setCustomRole(true);
     }
@@ -1048,7 +1049,7 @@ export default function InterviewPage() {
               )}
               {companyStyle && role.includes(companyStyle.name) && (
                 <p className="mt-2 max-w-[620px] rounded-lg border border-violet-400/25 bg-violet-500/[0.07] px-3 py-2 text-[12.5px] leading-relaxed text-white/70">
-                  <b className="text-violet-200">{companyStyle.name}-style interview.</b> Asha asks the kind of questions {companyStyle.name}’s campus interviews are known for, from public guides. Practice questions, not real {companyStyle.name} questions.
+                  <b className="text-violet-200">{companyStyle.name}-style interview.</b> Asha asks the kind of questions fresher interviews for this role and company type commonly cover. These are company-style practice questions, not real {companyStyle.name} questions.
                 </p>
               )}
 

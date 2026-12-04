@@ -121,6 +121,7 @@ export function Aptitude({ startTopic, startMock, focus = [], focusFor, company 
             <>
               <p className="text-[15px] font-semibold text-white">{focusFor ? `Aptitude mock for ${focusFor}` : "Full aptitude mock"}</p>
               <p className="mt-0.5 text-[13px] text-white/55">30 questions in {MOCK_MINUTES} minutes: 12 quantitative, 10 logical, 8 verbal.{focus.length ? ` More questions on what ${focusFor ?? "this company"} asked your seniors: ${focus.map((t) => TOPIC[t]?.name).filter(Boolean).join(", ")}.` : " The mix most service-company tests use."}</p>
+              {focusFor && !focus.length && <p className="mt-1 text-[11.5px] text-white/40">Company-style practice: we haven’t checked a published test pattern for {focusFor}, so this uses the common fresher-test mix. StudentOS practice questions, not real {focusFor} questions.</p>}
             </>
           )}
         </div>

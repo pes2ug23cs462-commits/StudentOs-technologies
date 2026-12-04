@@ -13,7 +13,8 @@ import { ArrowRightIcon, BriefcaseIcon, CheckIcon, CodeIcon, FileIcon, FolderIco
 import { Card } from "@/components/ui/primitives";
 import { TOPIC, type TopicId } from "@/lib/aptitude";
 import { PLACEMENT_PARTS, type PlacementPart } from "@/lib/college";
-import { COMPANIES, gapCourses, myReadiness, resumeCheck, weekPlan, type Company } from "@/lib/placement-prep";
+import { COMPANIES, gapCourses, myReadiness, resumeCheck, weekPlan } from "@/lib/placement-prep";
+import { CompanyHub } from "@/components/placement/company-hub";
 import { useStore } from "@/lib/store";
 import { useOpenTopicCourse } from "@/components/chat/study-card";
 import { cn } from "@/lib/utils";
@@ -223,68 +224,7 @@ function Overview({ go }: { go: (t: Tab) => void }) {
 /* ---------- companies ---------- */
 
 function Companies() {
-  return (
-    <div className="space-y-4">
-      <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-4 py-3 text-[12.5px] leading-relaxed text-amber-100/85">
-        How these companies usually hire freshers, from public prep guides (checked November 2026). Rounds change between drives and roles, so your official invite is the final word.
-      </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {COMPANIES.map((c) => <CompanyCard key={c.id} c={c} />)}
-      </div>
-    </div>
-  );
-}
-
-function CompanyCard({ c }: { c: Company }) {
-  return (
-    <Card className="flex flex-col p-5">
-      <div className="flex items-start gap-3">
-        <CompanyLogo name={c.name} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" letterClassName="bg-white/[0.06] text-[15px] font-bold text-white/70" />
-        <div className="min-w-0">
-          <p className="text-[16px] font-semibold text-white">{c.name}</p>
-          <p className="text-[12.5px] text-white/50">{c.program}</p>
-        </div>
-      </div>
-      <ol className="mt-4 space-y-2.5">
-        {c.steps.map((s, k) => (
-          <li key={s.name} className="flex gap-3">
-            <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[11px] font-semibold text-white/70">{k + 1}</span>
-            <p className="text-[13px] leading-snug"><span className="font-medium text-white">{s.name}.</span> <span className="text-white/60">{s.what}</span></p>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-4 rounded-lg bg-cyan-400/[0.06] px-3 py-2 text-[12.5px] leading-relaxed text-cyan-100/85">{c.tip}</p>
-      {(c.pattern || c.interview) && (
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {c.pattern && (
-            <Link href={`/placement?tab=aptitude&company=${c.id}`} className="rounded-xl border border-accent/35 bg-accent/[0.06] px-3.5 py-2.5 transition hover:border-accent/70">
-              <span className="block text-[13px] font-semibold text-white">{c.name} pattern mock</span>
-              <span className="block text-[11.5px] text-white/55">{c.pattern.sections.reduce((n, x) => n + x.count, 0)} questions · {c.pattern.sections.reduce((n, x) => n + x.mins, 0)} min · {c.pattern.sections.length} timed sections</span>
-            </Link>
-          )}
-          {c.interview && (
-            <Link href={`/interview?company=${c.id}`} className="rounded-xl border border-violet-400/35 bg-violet-500/[0.07] px-3.5 py-2.5 transition hover:border-violet-400/70">
-              <span className="block text-[13px] font-semibold text-white">{c.name}-style mock interview</span>
-              <span className="block text-[11.5px] text-white/55">Asha asks the kind of questions {c.name} is known for</span>
-            </Link>
-          )}
-        </div>
-      )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {c.practice.map((p) => (
-          <Link key={p.label} href={p.href} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-[12.5px] text-white/80 transition hover:border-accent/50 hover:text-white">
-            Practise: {p.label}
-          </Link>
-        ))}
-      </div>
-      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-[11.5px] text-white/40">
-        <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Official careers site ↗</a>
-        {c.sources.map((s) => (
-          <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="hover:text-white/70 hover:underline">Source: {s.title}</a>
-        ))}
-      </div>
-    </Card>
-  );
+  return <CompanyHub />;
 }
 
 /* ---------- drives ---------- */
