@@ -1026,3 +1026,6 @@ html.light.lite [class*="backdrop-blur"] { background-color: rgb(255 255 255 / 0
 html.lite .hero-in,
 html.lite .hero-pop { opacity: 1 !important; animation: none !important; }
 html.lite .reveal { opacity: 1 !important; translate: none !important; filter: none !important; }
+
+/* an open dropdown inside a card sits above the cards after it */
+.depth:has([role="combobox"][aria-expanded="true"]) { position: relative; z-index: 30; }
