@@ -45,6 +45,8 @@ export interface SetupData {
   level?: Level;
   /** Chosen version of StudentOS */
   plan?: "free" | "premium";
+  /** Tools the student turned on or off in settings (missing = use the recommendation). */
+  tools?: Partial<Record<"placement" | "resume" | "coding" | "projects" | "examPrep", boolean>>;
 }
 
 export type Level = "beginner" | "intermediate" | "advanced";
@@ -93,7 +95,8 @@ export const graduationYears = (from = new Date().getFullYear()) => Array.from({
      they are doing now, specialization = what they want to learn */
 export const BOARDS = ["CBSE", "ICSE / ISC", "State Board", "IB", "Cambridge (IGCSE)", "NIOS", "Other"];
 export const CLASSES = ["Class 8", "Class 9", "Class 10", "Class 11", "Class 12", "Other"];
-export const STREAMS = ["Science (PCM)", "Science (PCB)", "Science (PCMB)", "Commerce", "Arts / Humanities", "Not chosen yet"];
+export { SCHOOL_STREAMS as STREAMS } from "./courses";
+import { SCHOOL_STREAMS, studiesTech } from "./courses";
 export const QUALIFICATIONS = ["Class 12 / PUC", "Diploma", "B.Tech / B.E.", "B.Sc", "B.Com", "B.A.", "BBA", "BCA", "M.Tech", "M.Sc", "MBA", "MCA", "PhD", "Other"];
 export const EXPERIENCE_YEARS = ["Under 1 year", "1 – 3 years", "3 – 5 years", "5 – 10 years", "10+ years"];
 export const OTHER_STATUS = ["Gap year", "Preparing for exams", "Self-learning", "Returning to study", "Looking for work", "Other"];
@@ -114,8 +117,8 @@ export function academicForm(type: StudentType | ""): AcademicForm {
       place: { label: "School Name", placeholder: "Enter your school name", required: true, suggest: false },
       course: { label: "Board", placeholder: "e.g. CBSE, ICSE, State Board", options: BOARDS, required: false },
       year: { label: "Current Class", options: CLASSES },
-      field: { label: "Stream", placeholder: "For Class 11 and 12", options: STREAMS },
-      specialization: null,
+      field: { label: "Stream", placeholder: "For Class 11 and 12", options: SCHOOL_STREAMS },
+      specialization: { label: "Your subjects", placeholder: "Pick your subjects", required: false },
       graduation: { label: "Year you finish school" },
     };
   if (type === "professional")
@@ -141,7 +144,7 @@ export function academicForm(type: StudentType | ""): AcademicForm {
     course: { label: "Course / Degree", placeholder: "e.g. B.Tech, B.Sc, B.Com, B.A., MBA, etc.", options: COURSES, required: true },
     year: { label: "Current Year of Study", options: YEARS },
     field: { label: "Field of Study", placeholder: "e.g. Science, Arts, Commerce, Management, etc.", options: FIELDS },
-    specialization: { label: "Are you pursuing any specific specialization?", placeholder: "e.g. Computer Science, Psychology, Economics, etc.", required: false },
+    specialization: { label: "Branch / Specialization", placeholder: "Search or type your branch, e.g. Computer Science", required: false },
     graduation: { label: "Expected Graduation Year" },
   };
 }
@@ -290,6 +293,8 @@ const ALL_QUESTIONS: Question[] = [
   { id: "s1", category: "Goals", icon: "target", prompt: "What do you want most from this year?", help: "Select the one that matters most right now.", options: [o("boards", "Score well in board exams", "PUC, CBSE or state board marks.", "cap", "blue"), o("entrance", "Crack an entrance exam", "JEE, NEET, KCET or CUET.", "target", "violet"), o("understand", "Understand my subjects better", "Fewer doubts, stronger basics.", "bulb", "indigo"), o("choose", "Choose the right course after 12th", "Engineering, medical, commerce, arts and more.", "compass", "green")] },
   { id: "s2", category: "Subjects", icon: "book", prompt: "Which subject feels hardest for you?", help: "We’ll give it more time in your plan.", options: [o("maths", "Maths", "Problems, formulas and practice.", "chart", "blue"), o("physics", "Physics", "Concepts and numericals.", "bulb", "violet"), o("chemistry", "Chemistry", "Reactions, equations and theory.", "cube", "indigo"), o("other", "Biology, languages or others", "Lots of reading and remembering.", "book", "green")] },
   { id: "s3", category: "Subjects", icon: "book", prompt: "How were your marks in your last exams?", help: "Roughly is fine. This stays private to you.", options: [o("top", "85% or more", "Doing well, want to stay on top.", "trophy", "green"), o("good", "70–85%", "Good, can do better.", "check", "blue"), o("mid", "50–70%", "Need to improve in some subjects.", "chart", "indigo"), o("low", "Below 50%", "I need help catching up.", "sprout", "violet")] },
+  /* Degree students whose course has no coding: about their own subjects instead of computers */
+  { id: "c1", category: "Your course", icon: "book", prompt: "How confident are you in your main course subjects?", help: "Think of your last few exams and assignments.", options: [o("strong", "Very confident", "I could explain them to a friend.", "trophy", "green"), o("ok", "Mostly fine", "A few topics need revision.", "check", "blue"), o("shaky", "Some gaps", "Several topics are unclear.", "chart", "indigo"), o("weak", "I’m behind", "I need help catching up.", "sprout", "violet")] },
   { id: "s4", category: "Study", icon: "clock", prompt: "How do you study outside your school or PU college classes?", help: "Pick the one you do most.", options: [o("coaching", "Coaching institute", "Regular coaching classes.", "users", "blue"), o("tuition", "Home tuition", "A teacher at home or nearby.", "user", "indigo"), o("online", "Online classes", "YouTube or paid online courses.", "video", "violet"), o("self", "On my own", "Textbooks and notes.", "book", "green")] },
 ];
 
@@ -300,8 +305,14 @@ export const QUESTIONS: Question[] = PICK.map((id) => ALL_QUESTIONS.find((q) => 
 /** School / PU students get their own 6: goal, hardest subject, marks, when they study, how long they focus,
     and what stops them (no internships, resumes or hackathons). */
 const SCHOOL_PICK = ["s1", "s2", "s3", "q8", "q6", "q10"];
-export function questionsFor(type: StudentType | ""): Question[] {
-  const ids = type === "school" ? SCHOOL_PICK : PICK;
+/** Degree students whose course has no coding (B.Com, B.A., MBBS …): their own subjects instead of computers. */
+const NONTECH_PICK = ["q1", "q8", "c1", "q14", "q15", "q16"];
+/** The questions for this student. Coding and computer questions only for students whose course,
+    branch or subjects include computing, or who said they want to build tech skills. */
+export function questionsFor(setup: Pick<SetupData, "academic"> & Partial<Pick<SetupData, "goals" | "skills">>): Question[] {
+  const a = setup.academic;
+  const techGoal = !!setup.goals?.interests.some((i) => i === "tech" || i === "data") || setup.skills?.areaLevels?.tech !== undefined;
+  const ids = a.type === "school" ? SCHOOL_PICK : !a.type || a.type === "professional" || studiesTech(a) || techGoal ? PICK : NONTECH_PICK;
   return ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id)!);
 }
 export const ASSESSMENT_SECONDS = 5 * 60;
@@ -315,13 +326,14 @@ const SCORE: Record<string, Record<string, number>> = {
   q16: { no: 0, parttime: 1, intern: 2, full: 3 },
   q18: { no: 0, once: 1, often: 2, won: 3 },
   s3: { low: 0, mid: 1, good: 2, top: 3 },
+  c1: { weak: 0, shaky: 1, ok: 2, strong: 3 },
 };
 const SELF: Record<string, number> = { beginner: 0, intermediate: 1.5, advanced: 2.5, expert: 3 };
 
 export function computeLevel(data: SetupData): { level: Level; score: number } {
   let total = 0;
   let max = 0;
-  const asked = new Set(questionsFor(data.academic.type).map((q) => q.id));
+  const asked = new Set(questionsFor(data).map((q) => q.id));
   for (const [q, map] of Object.entries(SCORE)) {
     if (!asked.has(q)) continue;
     max += 3;

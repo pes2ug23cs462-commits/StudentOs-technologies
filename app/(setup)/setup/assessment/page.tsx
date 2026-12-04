@@ -8,7 +8,8 @@ import { useSetup, useStepGuard } from "@/components/setup/use-setup";
 import { BellIcon, BotIcon, CheckIcon, ChevronDownIcon, ClockIcon, SearchIcon, SparkleIcon } from "@/components/ui/icons";
 import { ProgressBar } from "@/components/ui/primitives";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { ASSESSMENT_SECONDS, computeLevel, questionsFor } from "@/lib/setup";
+import { ASSESSMENT_SECONDS, computeLevel, questionsFor, studentLine } from "@/lib/setup";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 const NAV = ["Academic Details", "Goals & Interests", "Skills & Experience", "Review & Continue", "Assessment"];
@@ -17,7 +18,7 @@ export default function AssessmentPage() {
   const router = useRouter();
   const { setup, setAnswer, profileName, actions } = useSetup();
   const allowed = useStepGuard(5);
-  const QUESTIONS = questionsFor(setup.academic.type);
+  const QUESTIONS = questionsFor(setup);
   const firstOpen = QUESTIONS.findIndex((q) => !setup.assessment[q.id]);
   const [i, setI] = useState(firstOpen === -1 ? 0 : firstOpen);
   const [missing, setMissing] = useState(false);
@@ -166,6 +167,12 @@ export default function AssessmentPage() {
                 </div>
               </div>
               <p className="mt-1.5 text-[15px] text-white/65">Answer a few questions so we can create a personalized learning plan and recommendations.</p>
+              <p className="mt-1.5 text-[13px] text-white/55">
+                Picked for you as a {studentLine(setup.academic) || "student"}: they help us set your starting level and study plan.{" "}
+                <Link href="/setup/academic" className="text-accent hover:underline">
+                  Not right? Edit your details
+                </Link>
+              </p>
               <div className="mt-5 flex items-center gap-4">
                 <ProgressBar value={Math.max(pct, 4)} className="h-2.5 flex-1" />
                 <span className="text-[14px] font-medium text-white/70">{pct}% complete</span>

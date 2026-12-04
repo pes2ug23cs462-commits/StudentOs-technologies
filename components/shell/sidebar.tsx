@@ -13,7 +13,6 @@ import { usePremium } from "@/lib/premium";
 import { useStore } from "@/lib/store";
 import { collegeInfo } from "@/lib/college";
 import { CollegeLogo } from "@/components/college/college-logo";
-import { showExamPrep } from "@/lib/exam-prep";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { navGroups, isActive as activeFor } from "./nav";
@@ -110,7 +109,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { premium } = usePremium();
   const isActive = (match: string[]) => activeFor(pathname, match);
   const { state } = useStore();
-  const examPrep = showExamPrep(state.setup);
 
   return (
     <aside className="flex h-full w-[228px] flex-col overflow-y-auto border-r border-white/[0.06] bg-panel px-3 pt-4 pb-3">
@@ -143,10 +141,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       <nav className="flex flex-col gap-4" aria-label="Main">
-        {navGroups(state.setup?.academic.type).map((g, i) => (
+        {navGroups(state.setup, !!state.college).map((g, i) => (
           <div key={i} className="flex flex-col gap-px">
             {g.title && <p className="mb-1 px-2.5 text-[10.5px] font-medium tracking-wide text-white/40">{g.title}</p>}
-            {g.items.filter((n) => n.href !== "/exam-prep" || examPrep).map((n) => (
+            {g.items.map((n) => (
               <NavItem key={n.href} href={n.href} label={n.label} Icon={n.Icon} badge={n.badge} active={isActive(n.match)} onNavigate={onNavigate} />
             ))}
           </div>

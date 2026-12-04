@@ -23,6 +23,7 @@ import type { AssistantSettings, NotificationSettings, Profile, StudyTime } from
 import { cn } from "@/lib/utils";
 import { getEffectsPref, setEffectsPref } from "@/lib/lite";
 import { VideoLangPicker } from "@/components/videos/video-lang";
+import { TOOLS, canUse, recommendedTools, toolsFor, type ToolKey } from "@/lib/student-fit";
 
 const TABS = [
   { key: "profile", label: "Profile", Icon: UserIcon },
@@ -212,6 +213,36 @@ function ProfileTab() {
 }
 
 /* ---------- Study preferences ---------- */
+/* Which optional tools show in the sidebar. Recommended ones follow the student's course,
+   stream and goals; any choice here overrides that. Hiding a tool never deletes saved work. */
+function ToolsPanel() {
+  const { state, actions } = useStore();
+  const setup = state.setup;
+  if (!setup) return null;
+  const rec = recommendedTools(setup, !!state.college);
+  const on = toolsFor(setup, !!state.college);
+  const set = (key: ToolKey, v: boolean) => {
+    const tools = { ...setup.tools, [key]: v };
+    if (v === rec[key]) delete tools[key];
+    actions.setSetup({ tools });
+  };
+  const changed = Object.keys(setup.tools ?? {}).length > 0;
+  return (
+    <Panel title="Your tools" sub="Picked from your course, stream and goals. Turn any tool on or off. Hiding a tool keeps everything you saved in it.">
+      <div className="-mt-2 divide-y divide-white/[0.07]">
+        {TOOLS.filter((t) => canUse(setup, t.key)).map((t) => (
+          <SwitchRow key={t.key} title={`${t.label}${rec[t.key] ? " · recommended" : ""}`} description={t.sub} checked={on[t.key]} onChange={(v) => set(t.key, v)} />
+        ))}
+      </div>
+      {changed && (
+        <button type="button" onClick={() => actions.setSetup({ tools: {} })} className="mt-3 text-[12px] text-accent hover:underline">
+          Reset to recommended
+        </button>
+      )}
+    </Panel>
+  );
+}
+
 function StudyTab() {
   const { state, actions } = useStore();
   const p = state.prefs;
@@ -240,6 +271,7 @@ function StudyTab() {
           </div>
         </div>
       </Panel>
+      <ToolsPanel />
       <Panel title="Notifications & assistant">
         <div className="-mt-2 divide-y divide-white/[0.07]">
           <SwitchRow title="Session reminders" description={`${n.howEarly === 60 ? "1 hour" : `${n.howEarly} minutes`} before each study session`} checked={n.beforeSession} onChange={(v) => actions.setNotifications({ beforeSession: v })} />

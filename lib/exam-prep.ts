@@ -4,6 +4,7 @@
    Class 10, 11 and 12 books. */
 
 import type { SetupData } from "./setup";
+import { toolsFor } from "./student-fit";
 
 /** Class 8–10 start on Class 10, Class 11 on 1st PUC / Class 11, everyone else on Class 12. */
 export function defaultGrade(setup: SetupData | undefined): Grade {
@@ -12,7 +13,7 @@ export function defaultGrade(setup: SetupData | undefined): Grade {
   return /\b11\b/.test(y) ? 11 : 12;
 }
 /** Exam Prep is only for school students (Class 10, 11, 12 / PU). */
-export const showExamPrep = (setup: SetupData | undefined) => setup?.academic.type === "school";
+export const showExamPrep = (setup: SetupData | undefined) => toolsFor(setup).examPrep;
 
 export type ExamId = "sslc" | "puc" | "cbse" | "neet" | "jee" | "kcet";
 export type Grade = 10 | 11 | 12;

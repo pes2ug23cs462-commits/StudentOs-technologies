@@ -1,10 +1,13 @@
 /* The app's pages, grouped the way the sidebar shows them. Also used for the
    breadcrumb in the top bar and for the ⌘K search. */
 
+import type { SetupData } from "@/lib/setup";
+import { toolsFor, type ToolKey } from "@/lib/student-fit";
 import {
   BriefcaseIcon,
   CalendarIcon,
   ChatIcon,
+  CodeIcon,
   FileIcon,
   FolderIcon,
   HomeIcon,
@@ -55,20 +58,27 @@ export const NAV_GROUPS: { title: string; items: NavLink[] }[] = [
 
 export const NAV_ALL = NAV_GROUPS.flatMap((g) => g.items);
 
-/** The sidebar for this student: school students get practice, not placement. */
-export function navGroups(type: string | undefined): typeof NAV_GROUPS {
-  if (type !== "school") return NAV_GROUPS;
-  return NAV_GROUPS.map((g) =>
-    g.title === "Placement"
-      ? {
-          title: "Practice",
-          items: [
-            { href: "/tests", label: "Mock Tests", Icon: TargetIcon, match: ["/tests", "/code", "/premium"] },
-            { href: "/projects", label: "Projects", Icon: FolderIcon, match: ["/projects"] },
-          ],
-        }
-      : g,
-  );
+const TOOL_OF: Record<string, ToolKey> = { "/placement": "placement", "/resume": "resume", "/projects": "projects", "/exam-prep": "examPrep", "/code": "coding" };
+const CODING: NavLink = { href: "/code", label: "Coding Practice", Icon: CodeIcon, match: ["/code"] };
+
+/** The sidebar for this student: only the tools that fit their education and goals
+    (lib/student-fit.ts). School students get practice, not placement. */
+export function navGroups(setup: SetupData | undefined, joined = false): typeof NAV_GROUPS {
+  const on = toolsFor(setup, joined);
+  const keep = (n: NavLink) => !TOOL_OF[n.href] || on[TOOL_OF[n.href]];
+  const school = setup?.academic.type === "school";
+  return NAV_GROUPS.map((g) => {
+    if (g.title !== "Placement") return { ...g, items: g.items.filter(keep) };
+    if (school)
+      return {
+        title: "Practice",
+        items: [{ href: "/tests", label: "Mock Tests", Icon: TargetIcon, match: ["/tests", "/premium"] }, ...(on.coding ? [CODING] : []), { href: "/projects", label: "Projects", Icon: FolderIcon, match: ["/projects"] }].filter(keep),
+      };
+    const items = g.items.filter(keep);
+    // Practice Arena covers coding too; students without placement tools get coding on its own line
+    if (on.coding && !on.placement) items.splice(2, 0, CODING);
+    return { title: on.placement || on.resume ? "Placement" : "Practice", items };
+  }).filter((g) => g.items.length);
 }
 
 /** Extra places the ⌘K search can jump to. */
