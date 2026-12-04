@@ -1,6 +1,5 @@
 "use client";
 
-import { InstitutionsBand } from "@/components/site/institutions-page";
 /* Public landing page (/).
    Motion: a 3D stage in the hero (logo, orbits and a turning ring of feature
    cards that tilts with the pointer), a scroll story where a 3D screen changes
@@ -15,7 +14,6 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { CertificateView } from "@/components/learn/certificate-view";
 import { FancyIcon, type FancyIconName, type FancyTone } from "@/components/site/fancy-icon";
 import { ReviewsStrip } from "@/components/site/reviews";
-import { OrgReviewsStrip } from "@/components/site/org-reviews";
 import { Eyebrow, Glass, TiltCard, Typing, delay as d, reducedMotion, usePointerVars, useScrollProgress } from "@/components/site/motion";
 import { SiteShell, usePrimaryCta } from "@/components/site/site-shell";
 import { TextRevealFaqs, type FaqItem } from "@/components/landing/text-reveal-faqs";
@@ -489,6 +487,30 @@ function MeetAsha() {
 }
 
 /* A thin bar at the top that fills as you read the page. */
+/** Two small cards to the pages for colleges and for companies, so the home page stays about students. */
+function AudienceBand() {
+  const cards = [
+    { href: "/institutions", eyebrow: "For institutions", title: "Colleges see where students need help", text: "Readiness by section and chapter, campus drives from post to offer, and a free 1-month pilot.", cta: "See it for your college", glow: "rgba(217,119,6,0.16)" },
+    { href: "/for-companies", eyebrow: "For companies", title: "Hire freshers who are tested and ready", text: "One drive to partner colleges, strict-mode tests, AI interviews and a shortlist with verified scores.", cta: "See how hiring works", glow: "rgba(34,211,238,0.14)" },
+  ];
+  return (
+    <section id="institutions" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-24">
+      <div className="grid gap-5 md:grid-cols-2">
+        {cards.map((c, i) => (
+          <Link key={c.href} href={c.href} className="reveal group rounded-3xl border border-white/10 p-8 transition hover:-translate-y-1 hover:border-white/20" style={{ ...d(0.08 * i), background: `linear-gradient(135deg, ${c.glow}, rgba(255,255,255,0.02))` }}>
+            <Eyebrow>{c.eyebrow}</Eyebrow>
+            <h2 className="mt-3 text-[26px] leading-tight font-semibold tracking-tight sm:text-[30px]">{c.title}</h2>
+            <p className="mt-3 text-[14.5px] leading-relaxed text-white/62">{c.text}</p>
+            <span className="mt-6 inline-flex items-center gap-2 text-[14px] font-semibold text-accent">
+              {c.cta} <ArrowRightIcon size={15} className="transition group-hover:translate-x-1" />
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function ScrollBar() {
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -536,7 +558,6 @@ export function Landing() {
       <MeetAsha />
       <Bento />
       <ReviewsStrip hideEmpty />
-      <OrgReviewsStrip />
 
       {/* free plan */}
       <section id="free" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-24">
@@ -563,8 +584,8 @@ export function Landing() {
         </div>
       </section>
 
-      {/* for institutions */}
-      <InstitutionsBand />
+      {/* colleges and companies have their own pages */}
+      <AudienceBand />
 
       {/* FAQ */}
       <section id="faq" className="reveal mx-auto max-w-[1080px] scroll-mt-20 px-5 pb-24">

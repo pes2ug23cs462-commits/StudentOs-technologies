@@ -247,8 +247,9 @@ export function InstitutionsPage() {
         </div>
       </section>
 
+      <OrgReviewsStrip kind="college" />
+
       {/* FAQ, with the same blur text reveal as the landing page */}
-      <OrgReviewsStrip />
 
       <section id="faq" className="reveal mx-auto max-w-[1080px] scroll-mt-20 px-5 py-24">
         <TextRevealFaqs items={FAQ} sub="Everything colleges ask us before a pilot." />

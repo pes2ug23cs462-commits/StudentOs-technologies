@@ -166,7 +166,7 @@ export function CompanyPortal() {
             <ButtonLink href="/login?next=/company" variant="primary">Log in</ButtonLink>
             <ButtonLink href="/signup?next=/company">Create account</ButtonLink>
           </div>
-          <p className="mt-5 text-[12px] text-white/40">Want to hire through StudentOS? Ask us for your company code.</p>
+          <p className="mt-5 text-[12px] text-white/40">Want to hire through StudentOS? <Link href="/for-companies" className="text-accent hover:underline">See how it works</Link> and ask us for your company code.</p>
         </div>
       </Shell>
     );

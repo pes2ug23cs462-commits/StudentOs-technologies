@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     page("", 1, "weekly"),
     page("/institutions", 0.9, "monthly"),
+    page("/for-companies", 0.9, "monthly"),
     page("/careers", 0.8, "weekly"),
     page("/about", 0.7, "monthly"),
     page("/reviews", 0.6, "weekly"),

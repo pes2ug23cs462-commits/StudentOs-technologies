@@ -18,10 +18,10 @@ export const HR_EMAIL = "hr@student-os.in";
 
 const NAV = [
   { href: "/#placement", label: "Placement" },
-  { href: "/#asha", label: "AI assistant" },
   { href: "/#features", label: "Features" },
   { href: "/#free", label: "Free plan" },
   { href: "/institutions", label: "For institutions" },
+  { href: "/for-companies", label: "For companies" },
   { href: "/reviews", label: "Reviews" },
   { href: "/#faq", label: "FAQ" },
 ];
@@ -96,7 +96,7 @@ export function SiteNav() {
 }
 
 const COLUMNS = [
-  { title: "Product", links: [{ href: "/#features", label: "Features" }, { href: "/#how", label: "How It Works" }, { href: "/#faq", label: "FAQ" }, { href: "/institutions", label: "For Institutions" }, { href: "/company", label: "For Companies" }, { href: "/verify", label: "Verify a Certificate" }] },
+  { title: "Product", links: [{ href: "/#features", label: "Features" }, { href: "/#how", label: "How It Works" }, { href: "/#faq", label: "FAQ" }, { href: "/institutions", label: "For Institutions" }, { href: "/for-companies", label: "For Companies" }, { href: "/verify", label: "Verify a Certificate" }] },
   { title: "Company", links: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }, { href: "/contact", label: "Contact" }] },
   { title: "Legal", links: [{ href: "/privacy", label: "Privacy Policy" }, { href: "/terms", label: "Terms and Conditions" }] },
   { title: "Account", links: [{ href: "/login", label: "Log In" }, { href: "/signup", label: "Sign Up" }, { href: "/partner", label: "StudentOS Team" }] },
