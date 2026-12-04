@@ -6,7 +6,7 @@
 import { CompanyLogo } from "@/components/company/company-logo";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { Aptitude } from "@/components/placement/aptitude";
 import { CampusDrives, JoinForDrives } from "@/components/placement/campus-drives";
 import { ArrowRightIcon, BriefcaseIcon, CheckIcon, CodeIcon, FileIcon, FolderIcon, MicIcon, OpenBookIcon, TargetIcon, XIcon } from "@/components/ui/icons";
@@ -14,16 +14,14 @@ import { Card } from "@/components/ui/primitives";
 import { TOPIC, type TopicId } from "@/lib/aptitude";
 import { PLACEMENT_PARTS, type PlacementPart } from "@/lib/college";
 import { COMPANIES, gapCourses, myReadiness, resumeCheck, weekPlan } from "@/lib/placement-prep";
-import { CompanyHub } from "@/components/placement/company-hub";
 import { useStore } from "@/lib/store";
 import { useOpenTopicCourse } from "@/components/chat/study-card";
 import { cn } from "@/lib/utils";
 
-type Tab = "overview" | "aptitude" | "companies" | "drives";
+type Tab = "overview" | "aptitude" | "drives";
 const TABS: { key: Tab; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "aptitude", label: "Aptitude" },
-  { key: "companies", label: "Companies" },
   { key: "drives", label: "Campus drives" },
 ];
 const PART_LINK: Record<PlacementPart, { href: string; Icon: typeof TargetIcon; hint: string }> = {
@@ -48,6 +46,13 @@ function Placement() {
   const qs = useSearchParams();
   const router = useRouter();
   const raw = qs?.get("tab");
+  // company prep moved to Practice Arena › Company Tests; old links still land there
+  useEffect(() => {
+    if (raw !== "companies") return;
+    const keep = new URLSearchParams();
+    for (const k of ["c", "role"]) { const v = qs?.get(k); if (v) keep.set(k, v); }
+    router.replace(`/tests?tab=companies${keep.size ? `&${keep}` : ""}`);
+  }, [raw, qs, router]);
   const tab: Tab = TABS.some((t) => t.key === raw) ? (raw as Tab) : "overview";
   const go = (t: Tab) => router.replace(t === "overview" ? "/placement" : `/placement?tab=${t}`, { scroll: false });
   return (
@@ -68,7 +73,6 @@ function Placement() {
       <div key={tab} className="page-enter mt-6">
         {tab === "overview" && <Overview go={go} />}
         {tab === "aptitude" && <Aptitude company={COMPANIES.find((c) => c.id === qs?.get("company"))} startTopic={(qs?.get("topic") as TopicId) || null} startMock={qs?.get("mock") === "1" || !!qs?.get("company")} focus={(qs?.get("focus") ?? "").split(",").filter((t: string): t is TopicId => !!TOPIC[t as TopicId])} focusFor={qs?.get("for") || undefined} />}
-        {tab === "companies" && <Companies />}
         {tab === "drives" && <Drives />}
       </div>
     </div>
@@ -197,19 +201,20 @@ function Overview({ go }: { go: (t: Tab) => void }) {
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <p className="text-[14px] font-semibold text-white">How companies hire</p>
-            <button type="button" onClick={() => go("companies")} className="text-[12.5px] text-accent hover:underline">All companies →</button>
+            <Link href="/tests?tab=companies" className="text-[12.5px] text-accent hover:underline">Company Tests →</Link>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {COMPANIES.map((c) => (
-              <button key={c.id} type="button" onClick={() => go("companies")} className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] px-3 py-3 text-left transition hover:border-accent/40">
+              <Link key={c.id} href={`/tests?tab=companies&c=${c.id}`} className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] px-3 py-3 text-left transition hover:border-accent/40">
                 <CompanyLogo name={c.name} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" letterClassName="bg-white/[0.06] text-[13px] font-bold text-white/70" />
                 <span className="min-w-0">
                   <span className="block text-[13.5px] font-semibold text-white">{c.name}</span>
                   <span className="mt-0.5 block truncate text-[11.5px] text-white/45">{c.steps.length} rounds · {c.program}</span>
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
+          <p className="mt-3 text-[12px] text-white/45">Mock tests, interviews and coding for 60+ companies are in Practice Arena › Company Tests.</p>
           <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.07] px-3.5 py-3">
             <BriefcaseIcon size={16} className="text-white/45" />
             <p className="min-w-0 flex-1 text-[12.5px] text-white/65">{state.college ? `Drives from ${state.college.name} and StudentOS partners` : "Join your college to see its placement drives here"}</p>
@@ -219,12 +224,6 @@ function Overview({ go }: { go: (t: Tab) => void }) {
       </div>
     </div>
   );
-}
-
-/* ---------- companies ---------- */
-
-function Companies() {
-  return <CompanyHub />;
 }
 
 /* ---------- drives ---------- */

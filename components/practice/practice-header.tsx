@@ -1,20 +1,21 @@
 "use client";
 
 /* Shared header for the practice area: mock tests and mock interviews live in
-   one place, with tabs Overview · All Tests · Analytics · Mock Interview. */
+   one place, with tabs Overview · Company Tests · All Tests · Analytics · Mock Interview. */
 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PremiumBadge } from "@/components/premium/premium-gate";
 import { FancyIcon } from "@/components/site/fancy-icon";
-import { BarChartIcon, CodeIcon, FileIcon, GridIcon, MicIcon } from "@/components/ui/icons";
+import { BarChartIcon, BuildingIcon, CodeIcon, FileIcon, GridIcon, MicIcon } from "@/components/ui/icons";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-export type PracticeTab = "overview" | "all" | "analytics" | "interview" | "coding";
+export type PracticeTab = "overview" | "companies" | "all" | "analytics" | "interview" | "coding";
 
 const TABS: { key: PracticeTab; label: string; href: string; Icon: typeof GridIcon }[] = [
   { key: "overview", label: "Overview", href: "/tests", Icon: GridIcon },
+  { key: "companies", label: "Company Tests", href: "/tests?tab=companies", Icon: BuildingIcon },
   { key: "all", label: "All Tests", href: "/tests?tab=all", Icon: FileIcon },
   { key: "analytics", label: "Analytics", href: "/tests?tab=analytics", Icon: BarChartIcon },
   { key: "interview", label: "Mock Interview", href: "/interview", Icon: MicIcon },
@@ -25,7 +26,7 @@ export function PracticeHeader({ active, action, onTab }: { active: PracticeTab;
   // every student sees the Coding tab (it's free)
   const { state } = useStore();
   // school students: no mock interviews
-  const tabs = state.setup?.academic.type === "school" ? TABS.filter((t) => t.key !== "interview") : TABS;
+  const tabs = state.setup?.academic.type === "school" ? TABS.filter((t) => t.key !== "interview" && t.key !== "companies") : TABS;
   return (
     <div className="page-head">
       <div className="flex flex-wrap items-center justify-between gap-4">

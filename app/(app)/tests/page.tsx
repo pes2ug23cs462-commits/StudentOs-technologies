@@ -10,6 +10,7 @@ import { useStrictRules } from "@/components/interview/strict-rules";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PracticeHeader, type PracticeTab } from "@/components/practice/practice-header";
+import { CompanyHub } from "@/components/placement/company-hub";
 import { PageHeader } from "@/components/free/parts";
 import { PremiumBadge, PremiumGate } from "@/components/premium/premium-gate";
 import { FancyIcon } from "@/components/site/fancy-icon";
@@ -149,7 +150,7 @@ export default function TestsPage() {
 function Tests() {
   const router = useRouter();
   const params = useSearchParams();
-  const tab: PracticeTab = params.get("tab") === "all" ? "all" : params.get("tab") === "analytics" ? "analytics" : "overview";
+  const tab: PracticeTab = params.get("tab") === "companies" ? "companies" : params.get("tab") === "all" ? "all" : params.get("tab") === "analytics" ? "analytics" : "overview";
   const [setupOpen, setSetupOpen] = useState(false);
   const [range, setRange] = useState<"30" | "all">("30");
   const [topicSubject, setTopicSubject] = useState("");
@@ -281,6 +282,15 @@ function Tests() {
 
   /* ---------- gate ---------- */
   if (loading) return <div className="px-6 py-7 lg:px-8"><div className="h-[420px] animate-pulse rounded-3xl bg-white/[0.04]" /></div>;
+  // company tests are free, like Placement › Companies
+  if (!premium && tab === "companies") {
+    return (
+      <div className="px-6 py-7 lg:px-8">
+        <PracticeHeader active={tab} />
+        <div className="mt-6"><CompanyHub /></div>
+      </div>
+    );
+  }
   if (!premium) {
     return (
       <div className="px-6 py-7 lg:px-8">
@@ -738,6 +748,11 @@ function Tests() {
             </Card>
           </div>
         </>
+      )}
+
+      {/* ---------- company tests: the same hub as Placement › Companies ---------- */}
+      {phase !== "preparing" && tab === "companies" && (
+        <div className="mt-6"><CompanyHub /></div>
       )}
 
       {/* ---------- all tests ---------- */}
