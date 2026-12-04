@@ -15,6 +15,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { CertificateView } from "@/components/learn/certificate-view";
 import { FancyIcon, type FancyIconName, type FancyTone } from "@/components/site/fancy-icon";
 import { ReviewsStrip } from "@/components/site/reviews";
+import { OrgReviewsStrip } from "@/components/site/org-reviews";
 import { Eyebrow, Glass, TiltCard, Typing, delay as d, reducedMotion, usePointerVars, useScrollProgress } from "@/components/site/motion";
 import { SiteShell, usePrimaryCta } from "@/components/site/site-shell";
 import { TextRevealFaqs, type FaqItem } from "@/components/landing/text-reveal-faqs";
@@ -535,6 +536,7 @@ export function Landing() {
       <MeetAsha />
       <Bento />
       <ReviewsStrip hideEmpty />
+      <OrgReviewsStrip />
 
       {/* free plan */}
       <section id="free" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-24">

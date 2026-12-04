@@ -1,5 +1,6 @@
 "use client";
 
+import { TeamOrgReviews } from "@/components/site/org-reviews";
 /* /partner — for the StudentOS team only (STUDENTOS_TEAM_EMAILS on the server):
    add companies (each gets a code for its recruiters), post partner drives and
    offer them to partner colleges, and see which colleges approved. */
@@ -28,7 +29,7 @@ export function PartnerConsole() {
   const [co, setCo] = useState({ name: "", website: "" });
   const [busy, setBusy] = useState("");
   const qs = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const [tab, setTab] = useState<"drives" | "colleges" | "careers">(qs?.get("tab") === "careers" ? "careers" : qs?.get("tab") === "colleges" ? "colleges" : "drives");
+  const [tab, setTab] = useState<"drives" | "colleges" | "careers" | "reviews">(qs?.get("tab") === "reviews" ? "reviews" : qs?.get("tab") === "careers" ? "careers" : qs?.get("tab") === "colleges" ? "colleges" : "drives");
   const [draft, setDraft] = useState<{ companyId: string; colleges: Set<string>; minInterview: number; drive: Drive | null; editing?: boolean } | null>(null);
 
   useEffect(() => {
@@ -183,11 +184,11 @@ export function PartnerConsole() {
       </header>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">{tab === "careers" ? "Careers" : tab === "colleges" ? "Colleges" : "Placement partner"}</h1>
-          <p className="mt-1 text-[14px] text-white/55">{tab === "careers" ? "Roles on /careers, and every applicant’s rounds: test, AI interviews and live interviews." : tab === "colleges" ? "Every new college waits here until the team approves it. Students can only join live colleges." : "Bring companies to partner colleges. Each college approves a drive before its students see it."}</p>
+          <h1 className="text-[28px] font-semibold tracking-tight">{tab === "careers" ? "Careers" : tab === "colleges" ? "Colleges" : tab === "reviews" ? "Reviews" : "Placement partner"}</h1>
+          <p className="mt-1 text-[14px] text-white/55">{tab === "reviews" ? "Reviews from colleges and companies. Only approved ones appear on the website, with the name and logo they allowed." : tab === "careers" ? "Roles on /careers, and every applicant’s rounds: test, AI interviews and live interviews." : tab === "colleges" ? "Every new college waits here until the team approves it. Students can only join live colleges." : "Bring companies to partner colleges. Each college approves a drive before its students see it."}</p>
         </div>
         <div className="flex rounded-xl border border-white/10 p-1">
-          {([["drives", "Partner drives"], ["colleges", "Colleges"], ["careers", "Careers"]] as const).map(([k, l]) => (
+          {([["drives", "Partner drives"], ["colleges", "Colleges"], ["careers", "Careers"], ["reviews", "Reviews"]] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium transition", tab === k ? "bg-[var(--color-plum)] text-white" : "text-white/60 hover:text-white")}>
               {l}
               {k === "drives" && asked.length > 0 && <span className="rounded-full bg-amber-400 px-1.5 text-[10.5px] font-bold text-[#1a1306]">{asked.length}</span>}
@@ -199,6 +200,10 @@ export function PartnerConsole() {
 
       {tab === "careers" ? (
         <CareersEditor openApp={qs?.get("app")} />
+      ) : tab === "reviews" ? (
+        <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#0d152a] p-5">
+          <TeamOrgReviews />
+        </section>
       ) : !data ? (
         <div className="mt-6 h-64 animate-pulse rounded-2xl bg-white/[0.04]" />
       ) : tab === "colleges" ? (

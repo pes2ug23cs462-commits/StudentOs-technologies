@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgReviewsStrip } from "@/components/site/org-reviews";
 /* For institutions (/institutions): what a PU college, school or degree college
    gets on StudentOS: the readiness dashboard (live 3D preview with clearly
    labelled sample data), campus placements, privacy, the free pilot and a demo
@@ -247,6 +248,8 @@ export function InstitutionsPage() {
       </section>
 
       {/* FAQ, with the same blur text reveal as the landing page */}
+      <OrgReviewsStrip />
+
       <section id="faq" className="reveal mx-auto max-w-[1080px] scroll-mt-20 px-5 py-24">
         <TextRevealFaqs items={FAQ} sub="Everything colleges ask us before a pilot." />
       </section>

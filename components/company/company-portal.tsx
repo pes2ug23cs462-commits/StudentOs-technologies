@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgReviewForm } from "@/components/site/org-reviews";
 /* StudentOS for companies (/company): a recruiter joins with the code StudentOS gives
    them, then sees every applicant to their partner drives from the colleges that
    approved them, and runs the rounds: links, next round, selected, offer letters.
@@ -100,6 +101,7 @@ export function CompanyPortal() {
   const [drives, setDrives] = useState<CompanyDrive[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [writing, setWriting] = useState<Drive | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -187,7 +189,7 @@ export function CompanyPortal() {
         <div className="mx-2 h-16 animate-pulse rounded-lg bg-white/[0.04]" />
       ) : drives.length ? (
         drives.map((d) => (
-          <button key={d.pid} type="button" onClick={() => { setWriting(null); setOpen(d.pid); }} className={cn("rounded-lg px-3 py-2 text-left text-[13px] transition", open === d.pid && !writing ? "bg-[var(--color-plum)] text-white shadow-[inset_2px_0_0_#fbbf24]" : "text-white/65 hover:bg-white/[0.04] hover:text-white")}>
+          <button key={d.pid} type="button" onClick={() => { setWriting(null); setReviewing(false); setOpen(d.pid); }} className={cn("rounded-lg px-3 py-2 text-left text-[13px] transition", open === d.pid && !writing ? "bg-[var(--color-plum)] text-white shadow-[inset_2px_0_0_#fbbf24]" : "text-white/65 hover:bg-white/[0.04] hover:text-white")}>
             <span className="block truncate">{d.role}</span>
             <span className={cn("block text-[11px]", d.sent === false ? "text-amber-200/80" : "text-white/40")}>{d.sent === false ? "Waiting for StudentOS" : `${d.colleges} college${d.colleges === 1 ? "" : "s"}`}</span>
           </button>
@@ -197,6 +199,7 @@ export function CompanyPortal() {
       )}
       <div className="mt-auto space-y-1 pt-6">
         <button type="button" onClick={() => setWriting(blankDrive())} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-medium text-accent hover:bg-white/[0.04]"><PlusIcon size={14} /> Write a new drive</button>
+        <button type="button" onClick={() => { setWriting(null); setOpen(null); setReviewing(true); }} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] hover:bg-white/[0.04]", reviewing ? "text-white" : "text-white/65")}>★ Review StudentOS</button>
         <button type="button" onClick={() => void logOut().then(() => (window.location.href = "/"))} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] text-white/55 hover:text-white"><LogOutIcon size={14} /> Log out</button>
       </div>
     </aside>
@@ -204,7 +207,11 @@ export function CompanyPortal() {
 
   return (
     <Shell side={side}>
-      {writing ? (
+      {reviewing && !writing && !open ? (
+        <div className="mx-auto max-w-[720px]">
+          <OrgReviewForm />
+        </div>
+      ) : writing ? (
         <div className="mx-auto max-w-[860px]">
           <p className="mb-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-[13px] text-white/60">Fill in the role, pay, who can apply and the rounds. StudentOS then picks the partner colleges that fit and sends it to them; each college approves it before its students see it.</p>
           <div className={cn(saving && "pointer-events-none opacity-60")}>

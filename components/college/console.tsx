@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgReviewForm } from "@/components/site/org-reviews";
 /* The college dashboard (/college) for principals and teachers.
    Sign in with a StudentOS account → set up the college (or join it as faculty
    with the codes the admin shares) → see the students who chose to share:
@@ -411,6 +412,7 @@ export function CollegeConsole() {
                 {tab === "faculty" && <Faculty college={college} staff={staff} role={role} staffCode={staffCode} reload={load} uid={uid} />}
                 {tab === "privacy" && <Privacy members={members} sample={showSample} />}
                 {tab === "reports" && <Reports college={college} members={members} type={type} />}
+                {tab === "overview" && (role === "admin" || role === "placement") && <OrgReviewForm cid={college.id} className="mt-6" />}
               </div>
             </>
           )}
