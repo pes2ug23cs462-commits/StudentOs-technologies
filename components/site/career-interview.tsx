@@ -31,6 +31,8 @@ type View = {
   ai: Round;
   hr: Round;
   live: { at: number; minutes: number } | null;
+  /** the team sent them an offer letter */
+  offer?: boolean;
 };
 
 const left = (ms: number) => {
@@ -131,6 +133,14 @@ export function CareerInterview({ token }: { token: string }) {
 
   /* ----- the hub ----- */
   const first = v.name.split(" ")[0];
+  if (v.offer)
+    return (
+      <Frame>
+        <Note icon="check" tone="emerald" title={`Congratulations, ${first}!`} text={`We’ve sent you an offer for ${v.role}. Read your offer letter, download it, and accept it on its page.`}>
+          <Link href={`/careers/offer/${token}`} className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[14px] font-semibold text-black">Open my offer letter <ArrowRightIcon size={15} /></Link>
+        </Note>
+      </Frame>
+    );
   if (!v.steps.length) return <Frame><Note icon="mail" tone="violet" title={`Thanks, ${first}!`} text={`Our team will read your application for ${v.role} and contact you.`} /></Frame>;
 
   const all: CareerStep[] = [...v.steps, ...(v.live ? (["live"] as const) : [])];

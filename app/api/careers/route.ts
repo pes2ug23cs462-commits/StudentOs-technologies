@@ -14,6 +14,8 @@
    StudentOS team only (STUDENTOS_TEAM_EMAILS, verified email):
      apps | app-update {token, decision?, note?, extendDays?} | app-delete {token} | app-evaluate {token, kind?}
      app-advance {tokens}            move to the next round and email them
+     app-offer {token, offer}        send the internship offer letter (made from these details) and email them
+   The applicant (link token): offer-get {token} | offer-accept {token, name}
      live-schedule {items: [{token, at, minutes}]} | live-feedback {token, score, verdict, notes}
      live-signal {token, host: true} the team's side of the call
      test-get {roleId} | test-save {roleId, test}
@@ -26,7 +28,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { slotState } from "@/lib/live-slot";
-import { DEFAULT_ROLES, STEP_LABEL, fmtWhen, nextStep, stageOf, stepOf, stepsOf, type CareerApp, type CareerReport, type CareerRole, type CareerStep } from "@/lib/careers-data";
+import { DEFAULT_ROLES, OFFER_REPLY_TO, STEP_LABEL, fmtDay, fmtWhen, nextStep, offerWeeks, rupees, stageOf, stepOf, stepsOf, type CareerApp, type CareerOffer, type CareerReport, type CareerRole, type CareerStep, type OfferMode } from "@/lib/careers-data";
 import { chat } from "@/lib/server/ai";
 import { answerText, ivQuestions, ivReport, ivTakeAnswer, ivTakeAsk, ivViewOf, type IvSetup, type LiveSide } from "@/lib/server/company-rounds";
 import { cleanQuestions, cleanWarnings, codingForPage, scoreTest, shuffled, type TestQ } from "@/lib/server/test-check";
@@ -90,6 +92,7 @@ function view(a: CareerApp & { testRun?: TestRun }, t: CareerTest | null) {
     ai: a.questions.length ? { index: a.answers.length, total: a.questions.length, done: !!a.completedAt } : null,
     hr: ivOf(a.hr),
     live: a.live ? { at: a.live.at, minutes: a.live.minutes } : null,
+    offer: !!a.offer,
     // the old interview page fields, so a link opened mid-deploy still works
     ai_on: a.ai,
   };
@@ -162,6 +165,44 @@ async function tellTeam(a: CareerApp, origin: string, kind: "applied" | "done", 
       replyTo: a.email,
     })),
   );
+}
+
+
+/* ---------------- offer letters ---------------- */
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const MODES: OfferMode[] = ["remote", "office", "hybrid"];
+/** the team's offer details, checked; null when something is missing or doesn't add up */
+function cleanOffer(x: unknown): Omit<CareerOffer, "ref" | "issuedAt" | "accepted"> | null {
+  const o = (x ?? {}) as Record<string, unknown>;
+  const start = str(o.start, 10), end = str(o.end, 10), replyBy = str(o.replyBy, 10);
+  const mode = MODES.includes(o.mode as OfferMode) ? (o.mode as OfferMode) : null;
+  const hours = Math.round(Number(o.hoursPerWeek));
+  const stipend = Math.round(Number(o.stipend));
+  const f = { role: str(o.role, 80), team: str(o.team, 60), start, end, mode: mode ?? "remote", hoursPerWeek: hours, stipend, replyBy };
+  if (!f.role || !f.team || !mode || !YMD.test(start) || !YMD.test(end) || !YMD.test(replyBy) || end < start) return null;
+  if (!(hours >= 1 && hours <= 60) || !(stipend >= 0 && stipend <= 500000)) return null;
+  return f;
+}
+
+async function tellOffer(a: CareerApp, o: CareerOffer, origin: string) {
+  const link = `${origin}/careers/offer/${a.token}`;
+  const first = a.name.split(" ")[0];
+  const lines = [
+    `Hi ${first}, congratulations! We are happy to offer you an internship at StudentOS Technologies.`,
+    `Role: ${o.role} (${o.team} team)`,
+    `Dates: ${fmtDay(o.start)} to ${fmtDay(o.end)} (${offerWeeks(o)} weeks), ${o.hoursPerWeek} hours a week`,
+    o.stipend ? `Stipend: ${rupees(o.stipend)} per month` : "This is an unpaid internship.",
+    `Please read your offer letter and accept it by ${fmtDay(o.replyBy)}. You can download it as a PDF from the same page.`,
+  ];
+  return sendMails([
+    {
+      to: a.email,
+      subject: `Your internship offer: ${o.role} at StudentOS`,
+      text: `${lines.join("\n")}\n\nYour offer letter: ${link}\n\nQuestions? Write to ${OFFER_REPLY_TO}.`,
+      html: mailHtml({ brand: "StudentOS · Careers", heading: "Your internship offer", lines, button: "View and accept your offer", url: link, foot: `Keep this link private: it opens your offer letter. Questions? Write to ${OFFER_REPLY_TO}.` }),
+      replyTo: OFFER_REPLY_TO,
+    },
+  ]);
 }
 
 /** Tells the applicant a round is open for them, with their link. */
@@ -406,6 +447,27 @@ export async function POST(req: Request) {
       return bad("action");
     }
 
+    /* ---------------- the applicant's offer letter (link token) ---------------- */
+    if (action === "offer-get" || action === "offer-accept") {
+      const a = await getApp(b.token);
+      if (!a?.offer) return bad("no-offer", 404);
+      if (action === "offer-accept" && !a.offer.accepted) {
+        const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+        const typed = str(b.name, 80);
+        if (norm(typed) !== norm(a.name)) return bad("name-mismatch");
+        a.offer.accepted = { at: Date.now(), name: typed };
+        a.decision = "hired";
+        await save(a);
+        const to = teamEmails();
+        if (to.length) {
+          const url = `${origin}/partner?tab=careers&app=${a.token}`;
+          const lines = [`${a.name} accepted the offer for ${a.offer.role}.`, `Starts ${fmtDay(a.offer.start)} · Ref. ${a.offer.ref}`];
+          await sendMails(to.map((m) => ({ to: m, subject: `Offer accepted: ${a.name} · ${a.offer!.role}`, text: `${lines.join("\n")}\n\nOpen: ${url}`, html: mailHtml({ brand: "StudentOS · Careers", heading: "Offer accepted", lines, button: "Open the application", url, foot: "You get this because you’re on the StudentOS team." }), replyTo: a.email }))).catch(() => 0);
+        }
+      }
+      return NextResponse.json({ name: a.name, college: a.college, offer: a.offer });
+    }
+
     /* ---------------- StudentOS team ---------------- */
     const me = await verifyIdUser(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null);
     if (!me) return bad("signed-out", 401);
@@ -481,6 +543,22 @@ export async function POST(req: Request) {
       a.stage = "completed";
       await save(a);
       return NextResponse.json({ app: a });
+    }
+    if (action === "app-offer") {
+      if (a.offer?.accepted) return bad("already-accepted", 409);
+      const f = cleanOffer(b.offer);
+      if (!f) return bad("bad-offer");
+      let ref = a.offer?.ref ?? "";
+      if (!ref) {
+        const year = f.start.slice(0, 4);
+        const n = await adminIncrement(`careerCounters/offers_${year}`, "n");
+        ref = `SOS/INT/${year}/${String(n).padStart(3, "0")}`;
+      }
+      a.offer = { ...f, ref, issuedAt: Date.now(), accepted: null };
+      a.decision = "offer-sent";
+      await save(a);
+      const mailed = await tellOffer(a, a.offer, origin).catch(() => 0);
+      return NextResponse.json({ app: a, mailed });
     }
     if (action === "app-update") {
       if (typeof b.decision === "string" && ["", "shortlisted", "rejected", "offer-sent", "hired"].includes(b.decision)) a.decision = b.decision as CareerApp["decision"];

@@ -47,5 +47,9 @@ export const CAREERS_ERROR: Record<string, string> = {
   busy: "The AI is busy right now. Wait a minute and try again.",
   "not-allowed": "Only the StudentOS team can do this.",
   "not-configured": "The server isn’t set up yet (Firebase service account missing).",
+  "no-offer": "This offer link isn’t valid. Check the link in your email.",
+  "name-mismatch": "Type your full name exactly as in your application.",
+  "already-accepted": "They already accepted this offer, so it can’t be changed.",
+  "bad-offer": "Fill in every field: role, team, dates (end after start), hours (1–60), stipend (0 for unpaid) and the reply-by date.",
 };
 export const careersErrorText = (e: unknown) => CAREERS_ERROR[e instanceof Error ? e.message : ""] ?? "Something went wrong. Try again.";

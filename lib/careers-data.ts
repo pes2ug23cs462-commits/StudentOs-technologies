@@ -111,7 +111,51 @@ export type CareerApp = {
   testResult?: CareerTestResult | null;
   hr?: CareerIvRound | null;
   live?: CareerLive | null;
+  /** the internship offer the team sent from the careers page */
+  offer?: CareerOffer | null;
 };
+
+/* ---------- offer letters ----------
+   The team fills these in and presses Send; the letter itself is made from them,
+   shown at /careers/offer/{token}, and the applicant accepts it there. */
+export type OfferMode = "remote" | "office" | "hybrid";
+export type CareerOffer = {
+  /** SOS/INT/2026/001 */
+  ref: string;
+  role: string;
+  team: string;
+  /** YYYY-MM-DD */
+  start: string;
+  end: string;
+  mode: OfferMode;
+  hoursPerWeek: number;
+  /** ₹ per month; 0 = unpaid */
+  stipend: number;
+  /** YYYY-MM-DD: accept by */
+  replyBy: string;
+  issuedAt: number;
+  accepted?: { at: number; name: string } | null;
+};
+export const OFFER_MODE_TEXT: Record<OfferMode, string> = {
+  remote: "a remote internship",
+  office: "an office-based internship at our Vijayapura office",
+  hybrid: "a hybrid internship (remote, with some days at our Vijayapura office)",
+};
+const ymd = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** "12 January 2027" */
+export const fmtDay = (d: string) => {
+  const m = ymd.exec(d);
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : d;
+};
+/** whole weeks between two YYYY-MM-DD dates, at least 1 */
+export const offerWeeks = (o: Pick<CareerOffer, "start" | "end">) => {
+  const a = ymd.exec(o.start), b = ymd.exec(o.end);
+  if (!a || !b) return 0;
+  const days = (Date.UTC(+b[1], +b[2] - 1, +b[3]) - Date.UTC(+a[1], +a[2] - 1, +a[3])) / 86400000 + 1;
+  return Math.max(1, Math.round(days / 7));
+};
+export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+export const OFFER_REPLY_TO = "hr@student-os.in";
 export const DECISION_LABEL: Record<Exclude<CareerDecision, "">, string> = { shortlisted: "Shortlisted", rejected: "Not selected", "offer-sent": "Offer sent", hired: "Hired" };
 export const stepsOf = (a: Pick<CareerApp, "steps" | "ai">): CareerStep[] => a.steps ?? (a.ai ? ["ai"] : []);
 export const stepOf = (a: Pick<CareerApp, "at" | "ai">): CareerStep | "" => (a.at === undefined ? (a.ai ? "ai" : "") : a.at);

@@ -5,14 +5,14 @@
                 StudentOS: online test, AI interview, AI HR interview, live interview
    Applications everyone who applied, each round's score, screening (score cut-off,
                 top N), moving people to the next round, booking live interviews,
-                contact buttons and the team's decision. Offer letters are written
-                and sent by the team themselves. */
+                contact buttons and the team's decision. The team writes and
+                sends the offer letter from an application (/careers/offer/{token}). */
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FileIcon, PlusIcon, XIcon } from "@/components/ui/icons";
 import { Input, Label, Textarea } from "@/components/ui/primitives";
-import { CAREER_TEAMS, DECISION_LABEL, STEP_LABEL, careersApi, careersErrorText, fmtWhen, loadCareers, nextStep, stageOf, stepOf, stepsOf, type CareerApp, type CareerDecision, type CareerReport, type CareerRole, type CareerStage, type CareerStep, type CareerTeam, type CareersDoc } from "@/lib/careers";
+import { CAREER_TEAMS, DECISION_LABEL, STEP_LABEL, careersApi, careersErrorText, fmtDay, fmtWhen, offerWeeks, rupees, type CareerOffer, type OfferMode, loadCareers, nextStep, stageOf, stepOf, stepsOf, type CareerApp, type CareerDecision, type CareerReport, type CareerRole, type CareerStage, type CareerStep, type CareerTeam, type CareersDoc } from "@/lib/careers";
 import { breachLabel } from "@/components/live/live-student";
 import { partnerApi, partnerErrorText, type CompanyTest } from "@/lib/partner";
 import { TestEditor } from "@/components/company/company-test";
@@ -572,6 +572,86 @@ function Report({ r }: { r: CareerReport }) {
 const Warns = ({ list, ended }: { list?: string[]; ended?: boolean }) =>
   list?.length || ended ? <p className="mt-3 rounded-lg bg-amber-400/10 px-3 py-2 text-[12px] text-amber-200">Strict mode: {list?.length ? list.map(breachLabel).join(", ") : "no warnings"}{ended ? " · ended after too many warnings" : ""}</p> : <p className="mt-3 text-[12px] text-emerald-300/80">Strict mode: no warnings</p>;
 
+
+/* ---------- the offer letter: the team fills it in and sends it; the letter is made from these ---------- */
+const addDays = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+function OfferBox({ a, onChange }: { a: CareerApp; onChange: (a: CareerApp) => void }) {
+  const { actions } = useStore();
+  const o = a.offer;
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState(() => ({
+    role: o?.role ?? a.role,
+    team: o?.team ?? "Engineering",
+    start: o?.start ?? addDays(7),
+    end: o?.end ?? addDays(7 + 90),
+    mode: (o?.mode ?? "remote") as OfferMode,
+    hoursPerWeek: String(o?.hoursPerWeek ?? 20),
+    stipend: String(o?.stipend ?? 0),
+    replyBy: o?.replyBy ?? addDays(5),
+  }));
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const link = `${typeof window !== "undefined" ? window.location.origin : ""}/careers/offer/${a.token}`;
+  const draft: Pick<CareerOffer, "start" | "end"> = { start: f.start, end: f.end };
+  const hrs = Number(f.hoursPerWeek);
+  const stipN = Number(f.stipend);
+  const problem = !f.role.trim() ? "Write the role." : !f.start || !f.end || f.end < f.start ? "The end date must be after the start date." : !(hrs >= 1 && hrs <= 60) ? "Hours per week must be 1 to 60." : !(stipN >= 0 && stipN <= 500000) ? "Stipend must be 0 (unpaid) or up to ₹5,00,000." : !f.replyBy ? "Pick the accept-by date." : "";
+  const send = async () => {
+    if (problem) return actions.toast(problem);
+    const stip = Number(f.stipend) || 0;
+    const ok = window.confirm(`Send the offer letter to ${a.name} (${a.email})?\n\n${f.role}, ${f.team} team\n${fmtDay(f.start)} – ${fmtDay(f.end)} (${offerWeeks(draft)} weeks), ${f.hoursPerWeek} h/week\n${stip ? `${rupees(stip)} per month` : "Unpaid"} · accept by ${fmtDay(f.replyBy)}`);
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const r = await careersApi<{ app: CareerApp; mailed: number }>("app-offer", { token: a.token, offer: { ...f, hoursPerWeek: Number(f.hoursPerWeek), stipend: stip } }, true);
+      onChange(r.app);
+      setOpen(false);
+      actions.toast(r.mailed ? "Offer sent. They got an email with their letter." : "Offer saved, but the email didn’t go. Copy their offer link and send it.");
+    } catch (e) {
+      actions.toast(careersErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = "h-10 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-[13px] text-white outline-none focus:border-violet-400/60 [&>option]:bg-[#1a1a1f]";
+  return (
+    <div className="mt-6 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.04] p-4">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 text-[14px] font-semibold">Offer letter</p>
+        {o && <span className={cn("rounded-md px-2 py-0.5 text-[11.5px]", o.accepted ? "bg-emerald-400/15 text-emerald-300" : "bg-amber-400/12 text-amber-200")}>{o.accepted ? `Accepted ${fmtWhen(o.accepted.at)}` : `Sent ${fmtWhen(o.issuedAt)}`}</span>}
+      </div>
+      {o ? (
+        <p className="mt-1.5 text-[12.5px] text-white/65">{o.ref} · {o.role} · {fmtDay(o.start)} – {fmtDay(o.end)} · {o.stipend ? `${rupees(o.stipend)}/month` : "Unpaid"} · accept by {fmtDay(o.replyBy)}</p>
+      ) : (
+        <p className="mt-1 text-[12.5px] text-white/50">Fill in the details and send. They get an email with a link to their letter (with your Udyam number and address), can download it as a PDF, and accept it there.</p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!o?.accepted && <Button size="sm" variant={o ? "ghost" : "primary"} onClick={() => setOpen((x) => !x)}>{o ? "Change and resend" : "Write offer"}</Button>}
+        {o && <a href={`/careers/offer/${a.token}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-lg border border-white/12 px-3 text-[12.5px] text-white/80 hover:border-violet-400/50">Open their letter</a>}
+        {o && <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(link).then(() => actions.toast("Offer link copied."))}>Copy offer link</Button>}
+      </div>
+      {open && (
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <label className="col-span-2 text-[12px] text-white/55">Role<input className={cn(field, "mt-1")} value={f.role} onChange={set("role")} /></label>
+          <label className="text-[12px] text-white/55">Team<select className={cn(field, "mt-1")} value={f.team} onChange={set("team")}>{CAREER_TEAMS.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <label className="text-[12px] text-white/55">Mode<select className={cn(field, "mt-1")} value={f.mode} onChange={set("mode")}><option value="remote">Remote</option><option value="office">Office (Vijayapura)</option><option value="hybrid">Hybrid</option></select></label>
+          <label className="text-[12px] text-white/55">Start date<input type="date" className={cn(field, "mt-1")} value={f.start} onChange={set("start")} /></label>
+          <label className="text-[12px] text-white/55">End date<input type="date" className={cn(field, "mt-1")} value={f.end} onChange={set("end")} /></label>
+          <label className="text-[12px] text-white/55">Hours per week<input type="number" min={1} max={60} className={cn(field, "mt-1")} value={f.hoursPerWeek} onChange={set("hoursPerWeek")} /></label>
+          <label className="text-[12px] text-white/55">Stipend ₹/month (0 = unpaid)<input type="number" min={0} className={cn(field, "mt-1")} value={f.stipend} onChange={set("stipend")} /></label>
+          <label className="text-[12px] text-white/55">Accept by<input type="date" className={cn(field, "mt-1")} value={f.replyBy} onChange={set("replyBy")} /></label>
+          <p className={cn("self-end pb-2 text-[12px]", problem ? "text-amber-200" : "text-white/50")}>{problem || `${offerWeeks(draft)} weeks`}</p>
+          <div className="col-span-2 flex gap-2">
+            <Button size="sm" variant="primary" loading={busy} onClick={() => void send()}>{o ? "Resend offer" : "Send offer"}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Box({ title, badge, children }: { title: string; badge?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
@@ -696,9 +776,11 @@ function AppDrawer({ a, onClose, onChange, onDelete, onAdvance }: { a: CareerApp
           </Box>
         )}
 
+        <OfferBox a={a} onChange={onChange} />
+
         <div className="mt-6">
           <p className="text-[14px] font-semibold">Your decision</p>
-          <p className="text-[12px] text-white/45">The AI only helps. Write and send the offer letter yourselves, then mark it here.</p>
+          <p className="text-[12px] text-white/45">The AI only helps; your team decides. Sending an offer marks “Offer sent”, and accepting it marks “Hired”.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(["shortlisted", "rejected", "offer-sent", "hired"] as Exclude<CareerDecision, "">[]).map((d) => (
               <button key={d} type="button" disabled={!!busy} onClick={() => void run("app-update", { decision: a.decision === d ? "" : d }, a.decision === d ? "Decision cleared." : `Marked: ${DECISION_LABEL[d]}.`)} className={cn("h-9 rounded-lg border px-3.5 text-[13px] font-medium transition", a.decision === d ? (d === "rejected" ? "border-white/30 bg-white/10 text-white" : "border-emerald-400/60 bg-emerald-400/15 text-emerald-200") : "border-white/10 text-white/65 hover:text-white")}>

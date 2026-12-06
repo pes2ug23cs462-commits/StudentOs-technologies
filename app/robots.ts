@@ -39,6 +39,7 @@ export default function robots(): MetadataRoute.Robots {
           "/company",
           "/partner",
           "/careers/interview/",
+          "/careers/offer/",
           "/share/",
           "/forgot-password",
         ],
