@@ -68,6 +68,12 @@ export async function hasHindiVoice() {
 const cache = new Map<string, Promise<ArrayBuffer | null>>();
 const cloudOff = new Set<TalkLang>();
 
+/** A careers applicant has no account: their application link lets them use the natural voice. */
+let guestToken = "";
+export const setGuestVoiceToken = (t: string) => {
+  guestToken = /^[a-f0-9]{24}$/.test(t) ? t : "";
+};
+
 function cloud(text: string, voice: VoiceId, lang: TalkLang = "en"): Promise<ArrayBuffer | null> {
   const k = `${lang}|${voice}|${text}`;
   let p = cache.get(k);
@@ -76,8 +82,9 @@ function cloud(text: string, voice: VoiceId, lang: TalkLang = "en"): Promise<Arr
       if (cloudOff.has(lang)) return null;
       try {
         const token = await auth.currentUser?.getIdToken().catch(() => null);
-        if (!token) return null;
-        const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ text, voice, lang }) });
+        if (!token && !guestToken) return null;
+        const who: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : { "X-Careers-Token": guestToken };
+        const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", ...who }, body: JSON.stringify({ text, voice, lang }) });
         if (!res.ok || !res.headers.get("content-type")?.includes("audio")) {
           if (res.status !== 429) cloudOff.add(lang);
           return null;

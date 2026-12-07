@@ -3,13 +3,16 @@
    - English for Premium: Orpheus on Groq (GROQ_API_KEY), the most natural voice.
    - Everyone else, every language, and when Groq is busy: Google Cloud
      Text-to-Speech (free up to 4 million characters a month, see google-tts.ts).
-   On any error the player falls back to the device's own voice. */
+   On any error the player falls back to the device's own voice.
+   Who may ask: a signed-in student (Authorization: Bearer <id token>), or an
+   applicant in a StudentOS careers interview, who has no account (X-Careers-Token:
+   their application link token), with the free limits. */
 
 import { NextResponse } from "next/server";
 import { LINE_MAX, isVoice } from "@/lib/explainer";
 import { verifyIdToken } from "@/lib/server/auth";
 import { isPremium } from "@/lib/server/premium";
-import { adminConfigured } from "@/lib/server/firestore-admin";
+import { adminConfigured, adminGet } from "@/lib/server/firestore-admin";
 import { GoogleTtsError, googleSpeak, type TtsLang } from "@/lib/server/google-tts";
 import { SarvamError, sarvamConfigured, sarvamSpeak } from "@/lib/server/sarvam-tts";
 
@@ -34,6 +37,17 @@ function take(uid: string, chars: number, premium: boolean) {
   return null;
 }
 
+/** A careers applicant (no account): their application link token, checked against the stored applications. */
+const guests = new Map<string, boolean>();
+async function careersGuest(token: string | null): Promise<string | null> {
+  if (!token || !/^[a-f0-9]{24}$/.test(token)) return null;
+  if (!guests.has(token)) {
+    if (guests.size > 2000) guests.clear();
+    guests.set(token, !!(await adminGet(`careerApps/${token}`).catch(() => null)));
+  }
+  return guests.get(token) ? `careers:${token}` : null;
+}
+
 /** When Groq's voice is out of free minutes, skip it for a while. */
 let groqCoolUntil = 0;
 
@@ -44,7 +58,7 @@ export async function POST(req: Request) {
   const google = adminConfigured();
   const sarvam = sarvamConfigured();
   if (!groqKey && !google && !sarvam) return NextResponse.json({ error: "no-key" }, { status: 503 });
-  const uid = await verifyIdToken(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null);
+  const uid = (await verifyIdToken(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null)) ?? (await careersGuest(req.headers.get("x-careers-token")));
   if (!uid) return NextResponse.json({ error: "signed-out" }, { status: 401 });
 
   const b = (await req.json().catch(() => ({}))) as { text?: unknown; voice?: unknown; lang?: unknown };
@@ -52,7 +66,7 @@ export async function POST(req: Request) {
   if (!text) return NextResponse.json({ error: "failed" }, { status: 400 });
   const voice = isVoice(b.voice) ? b.voice : "hannah";
   const lang: TtsLang = b.lang === "hi" || b.lang === "kn" ? b.lang : "en";
-  const premium = await isPremium(uid);
+  const premium = uid.startsWith("careers:") ? false : await isPremium(uid);
   const limited = take(uid, text.length, premium);
   if (limited) return NextResponse.json({ error: limited }, { status: 429 });
 

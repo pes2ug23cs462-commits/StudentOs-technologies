@@ -16,6 +16,7 @@ import { IvRun, type IvIO } from "@/components/placement/company-iv-run";
 import { LiveStudent } from "@/components/live/live-student";
 import { careersApi, careersErrorText, fmtWhen, STEP_LABEL, type CareerStage, type CareerStep } from "@/lib/careers";
 import type { IvView, LiveSignal, StudentIvInfo, StudentTestInfo } from "@/lib/partner";
+import { setGuestVoiceToken } from "@/lib/talker";
 import { cn } from "@/lib/utils";
 
 type Round = { index: number; total: number; done: boolean } | null;
@@ -78,6 +79,9 @@ export function CareerInterview({ token }: { token: string }) {
   const [now, setNow] = useState(Date.now());
   const [mode, setMode] = useState<CareerStep | null>(null);
   const [agree, setAgree] = useState(false);
+
+  // no account here: the link token lets Asha use her natural voice
+  useEffect(() => setGuestVoiceToken(token), [token]);
 
   const load = useCallback(() => {
     careersApi<View>("interview-get", { token })
