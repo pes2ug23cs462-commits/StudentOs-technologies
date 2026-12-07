@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CertificateView } from "@/components/learn/certificate-view";
+import { CodingCertificateView, codingCertFromFacts } from "@/components/coding/coding-certificate-view";
 import { CheckCircleIcon, SearchIcon, XCircleIcon } from "@/components/ui/icons";
 import { LogoMark, Wordmark } from "@/components/ui/primitives";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -93,12 +94,15 @@ function Verify() {
                 <div className="text-[12.5px] text-white/65">
                   <p className="text-[14px] font-semibold text-white">Valid certificate · {certLabel(res.cert.id)}</p>
                   <p className="mt-0.5">
-                    Issued to <b className="text-white">{res.cert.name}</b> for completing <b className="text-white">{res.cert.course}</b> ({res.cert.level}, {res.cert.duration}) on{" "}
+                    Issued to <b className="text-white">{res.cert.name}</b> for {res.cert.kind === "coding" ? "" : "completing "}<b className="text-white">{res.cert.course}</b> ({res.cert.kind === "coding" ? `${res.cert.duration} solved` : `${res.cert.level}, ${res.cert.duration}`}) on{" "}
                     {new Date(res.cert.issuedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.
                   </p>
                 </div>
               </div>
               <div className="mx-auto mt-6 max-w-[900px]">
+                {res.cert.kind === "coding" ? (
+                  <CodingCertificateView cert={codingCertFromFacts({ ...res.cert, date: new Date(res.cert.issuedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) })} />
+                ) : (
                 <CertificateView
                   cert={{
                     id: res.cert.id,
@@ -111,6 +115,7 @@ function Verify() {
                     date: new Date(res.cert.issuedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
                   }}
                 />
+                )}
               </div>
             </>
           )}

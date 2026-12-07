@@ -13,6 +13,9 @@ import { LEVEL_INFO } from "@/lib/setup";
 import { verifyIdToken } from "@/lib/server/auth";
 import { adminConfigured, adminCreate, adminGet } from "@/lib/server/firestore-admin";
 import { checkPool } from "@/lib/server/quiz-sign";
+import { PROBLEMS } from "@/lib/coding/problems";
+import { codingStats, milestone } from "@/lib/coding/milestones";
+import { LANG_LABEL, type CodingState, type Level } from "@/lib/coding/types";
 
 const s = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -26,6 +29,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const id = s(b.id, 20).toUpperCase();
   if (!/^[0-9]{4}-[A-Z0-9]{6}$/.test(id)) return NextResponse.json({ error: "bad-id" }, { status: 400 });
+  if (b.kind === "coding") return codingCert(uid, id, b);
   const courseId = s(b.courseId, 80);
 
   // The course's real question pool: built-in courses from the code, personalised ones from the signed pool.
@@ -74,6 +78,47 @@ export async function POST(req: Request) {
     modules,
     score: `${right}/${QUIZ_SIZE}`,
     courseId,
+  };
+  try {
+    const made = await adminCreate("certificates", id, rec);
+    if (!made) return NextResponse.json({ error: "bad-id" }, { status: 409 });
+    return NextResponse.json({ ok: true, id });
+  } catch {
+    return NextResponse.json({ error: "failed" }, { status: 502 });
+  }
+}
+
+/* ---------- coding practice milestone certificates (30 and 50 problems) ----------
+   Body: { kind: "coding", milestone: "foundation" | "advanced", id, name }
+   The server counts the student's own saved solves (each with at most 50% of the code
+   from AI, the rule that marks a problem solved) before it writes the certificate. */
+async function codingCert(uid: string, id: string, b: Record<string, unknown>) {
+  const m = milestone(s(b.milestone, 20));
+  if (!m?.cert) return NextResponse.json({ error: "bad-milestone" }, { status: 400 });
+  const user = (await adminGet(`users/${uid}`).catch(() => null)) as { coding?: CodingState } | null;
+  const coding = user?.coding;
+  if (!coding?.solved) return NextResponse.json({ error: "not-earned" }, { status: 400 });
+  const levels = new Map<string, Level>([...PROBLEMS, ...(coding.custom ?? [])].map((p) => [p.id, p.level]));
+  const st = codingStats({ solved: Object.fromEntries(Object.entries(coding.solved).filter(([pid]) => levels.has(pid))) }, (pid) => levels.get(pid));
+  if (st.total < m.need) return NextResponse.json({ error: "not-earned", have: st.total, need: m.need }, { status: 400 });
+
+  const existing = await adminGet(`certificates/${id}`).catch(() => null);
+  if (existing) return existing.uid === uid ? NextResponse.json({ ok: true, id }) : NextResponse.json({ error: "bad-id" }, { status: 409 });
+  const rec = {
+    id,
+    uid,
+    kind: "coding",
+    name: s(b.name, 60) || "StudentOS learner",
+    course: m.cert.course,
+    level: m.cert.level,
+    duration: `${st.total} problems`,
+    issuedAt: new Date().toISOString(),
+    // flat fields only here, so the list goes in as JSON (fetchCert reads it back)
+    factsJson: JSON.stringify([
+      { label: "Problems solved", value: String(st.total) },
+      { label: "Easy · Medium · Hard", value: `${st.by.Easy} · ${st.by.Medium} · ${st.by.Hard}` },
+      ...(st.langs.length ? [{ label: "Languages", value: st.langs.map((l) => LANG_LABEL[l].replace(" 3", "")).join(", ") }] : []),
+    ]),
   };
   try {
     const made = await adminCreate("certificates", id, rec);

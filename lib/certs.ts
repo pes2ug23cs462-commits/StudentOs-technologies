@@ -18,6 +18,10 @@ export interface CertRecord {
   issuedAt: string;
   modules?: number;
   score?: string;
+  /** "coding": a coding practice milestone, not a video course */
+  kind?: "course" | "coding";
+  /** what the certificate lists, e.g. Problems solved: 32 */
+  facts?: { label: string; value: string }[];
 }
 
 export async function publishCert(rec: Omit<CertRecord, "uid">) {
@@ -31,7 +35,16 @@ export async function fetchCert(id: string): Promise<CertRecord | null> {
   const clean = id.trim().toUpperCase().replace(/^STOS\/CER\//, "");
   if (!/^[0-9]{4}-[A-Z0-9]{6}$/.test(clean)) return null;
   const snap = await getDoc(doc(db, "certificates", clean));
-  return snap.exists() ? (snap.data() as CertRecord) : null;
+  if (!snap.exists()) return null;
+  const rec = snap.data() as CertRecord & { factsJson?: string };
+  if (!rec.facts && rec.factsJson) {
+    try {
+      rec.facts = JSON.parse(rec.factsJson) as CertRecord["facts"];
+    } catch {
+      /* leave the plain fields */
+    }
+  }
+  return rec;
 }
 
 /** Asks the server to re-mark the passing quiz and issue the certificate.
@@ -54,6 +67,21 @@ export async function issueCert(o: {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
     body: JSON.stringify({ ...o, pool: o.pool?.map(({ q, options, answer }) => ({ q, options, answer })) }),
+  });
+  if (res.ok) return "ok";
+  const j = (await res.json().catch(() => ({}))) as { error?: string };
+  if (res.status === 503 && j.error === "not-configured") return "fallback";
+  throw new Error(j.error || `status ${res.status}`);
+}
+
+/** Asks the server to count the student's solved problems and issue a coding milestone certificate. */
+export async function issueCodingCert(o: { id: string; milestone: "foundation" | "advanced"; name: string }): Promise<"ok" | "fallback"> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("not signed in");
+  const res = await fetch("/api/certificates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify({ kind: "coding", ...o }),
   });
   if (res.ok) return "ok";
   const j = (await res.json().catch(() => ({}))) as { error?: string };

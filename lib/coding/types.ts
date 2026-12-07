@@ -47,6 +47,10 @@ export interface Solved {
 
 export interface CodingState {
   solved: Record<string, Solved>;
+  /** milestone certificates earned (30 and 50 problems) */
+  certs?: Partial<Record<"foundation" | "advanced", { id: string; at: number; published?: boolean; total?: number; facts?: { label: string; value: string }[] }>>;
+  /** "2026-12-07" → problems solved that day (every accepted submission, for the activity calendar) */
+  days?: Record<string, number>;
   /** problem id → submissions made */
   attempts: Record<string, number>;
   /** `${problemId}:${lang}` → draft */

@@ -13,6 +13,7 @@ import { FancyIcon } from "@/components/site/fancy-icon";
 import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon, BookmarkIcon, BuildingIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FlameIcon, SearchIcon, ShuffleIcon, SparkleIcon } from "@/components/ui/icons";
 import { CompanyLogo } from "@/components/company/company-logo";
+import { CodingActivity, CodingMilestones } from "@/components/coding/coding-progress";
 import { CODING_COMPANIES } from "@/lib/coding/companies";
 import { generateProblem, useMyProblems } from "@/lib/coding/personal";
 import { AI_LIMIT, LEVEL_TONE, type Level } from "@/lib/coding/types";
@@ -136,6 +137,7 @@ export function ProblemList() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
+          <div className="mb-5"><CodingActivity coding={coding} /></div>
           {/* topic chips */}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setTopic("")} aria-pressed={!topic} className={cn("h-8 rounded-full px-3.5 text-[12.5px] font-medium transition", !topic ? "bg-white text-black" : "bg-white/[0.06] text-white/75 hover:bg-white/[0.1]")}>
@@ -229,6 +231,7 @@ export function ProblemList() {
 
         {/* right column */}
         <aside className="space-y-4">
+          <CodingMilestones coding={coding} available={mine.length + Object.keys(coding.solved).filter((id) => !mine.some((x) => x.id === id)).length} />
           <div className="depth rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
             <p className="text-[13.5px] font-semibold text-white">Progress</p>
             <div className="mt-3 flex items-center gap-4">
