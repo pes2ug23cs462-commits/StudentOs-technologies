@@ -16,7 +16,15 @@ import { createTalker, type Talker } from "@/lib/talker";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-type Rec = { start: () => void; stop: () => void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; continuous: boolean; interimResults: boolean; lang: string };
+const MIC_ERRORS: Record<string, string> = {
+  "not-allowed": "Mic ki permission block hai. Browser settings mein mic allow karein, ya type karein.",
+  "service-not-allowed": "Mic ki permission block hai. Browser settings mein mic allow karein, ya type karein.",
+  "no-speech": "Kuch sunai nahi diya. Speak dabakar phir se bolein.",
+  "audio-capture": "Mic nahi mila. Mic connect karke phir try karein, ya type karein.",
+  network: "Speech service abhi nahi chal rahi. Type karke jawab dein.",
+};
+
+type Rec = { start: () => void; stop: () => void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null; continuous: boolean; interimResults: boolean; lang: string };
 
 /** Where the interview talks to: a company drive (/api/partner) or a StudentOS careers application (/api/careers). */
 export type IvIO = {
@@ -75,6 +83,10 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
   const finishing = useRef(false);
   const talker = useMemo<Talker | null>(() => (typeof window === "undefined" ? null : createTalker({ lang: "en" })), []);
   const canSpeak = typeof window !== "undefined" && !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
+  const [micNote, setMicNote] = useState("");
+  const wantMic = useRef(false); // keep listening until the candidate sends or stops
+  const micRef = useRef<() => void>(() => {});
+  const micFail = (code: string) => setMicNote(MIC_ERRORS[code] ?? "Mic kaam nahi kar raha. Type karke jawab dein.");
 
   useEffect(() => {
     ioRef.current
@@ -91,6 +103,7 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
     async (warnings: Breach[], ended: boolean) => {
       if (finishing.current) return;
       finishing.current = true;
+      wantMic.current = false;
       rec.current?.stop();
       talker?.stop();
       setBusy("finish");
@@ -118,8 +131,16 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
     if (!live || !v?.question || !talker) return;
     setQAt(Date.now());
     setSpeaking(true);
-    void talker.say(v.question).finally(() => setSpeaking(false));
-    return () => talker.stop();
+    let off = false;
+    void talker.say(v.question).finally(() => {
+      setSpeaking(false);
+      // Asha listens by herself once she has finished asking
+      if (!off && canSpeak && !wantMic.current) micRef.current();
+    });
+    return () => {
+      off = true;
+      talker.stop();
+    };
   }, [live, v?.question, talker]);
   useEffect(() => {
     if (!live) return;
@@ -129,6 +150,8 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
 
   const start = async () => {
     enterFullscreen();
+    // ask for the mic now, on the click, so the browser prompt appears before the first question
+    navigator.mediaDevices?.getUserMedia?.({ audio: true }).then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => setMicNote(MIC_ERRORS["not-allowed"]));
     setBusy("start");
     try {
       const r = await io.start();
@@ -140,7 +163,10 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
     }
   };
   const mic = () => {
-    if (listening) return rec.current?.stop();
+    if (listening) {
+      wantMic.current = false;
+      return rec.current?.stop();
+    }
     const W = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
     const R = W.SpeechRecognition ?? W.webkitSpeechRecognition;
     if (!R) return;
@@ -156,13 +182,33 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
       for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said += e.results[i][0].transcript + " ";
       setAnswer(base + said.trim());
     };
-    r.onend = () => setListening(false);
+    // Chrome ends recognition after a few quiet seconds, so start it again while the candidate is still answering
+    r.onend = () => {
+      if (wantMic.current) {
+        try {
+          r.start();
+          return;
+        } catch {}
+      }
+      wantMic.current = false;
+      setListening(false);
+    };
+    r.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      wantMic.current = false;
+      setListening(false);
+      micFail(e.error);
+    };
+    setMicNote("");
     rec.current = r;
+    wantMic.current = true;
     setListening(true);
     r.start();
   };
+  micRef.current = mic;
   const next = async () => {
     if (!v || answer.trim().length < 2) return;
+    wantMic.current = false;
     rec.current?.stop();
     talker?.stop();
     setBusy("next");
@@ -188,6 +234,7 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
   const askRec = useRef<Rec | null>(null);
   const askMic = () => {
     if (askListening) return askRec.current?.stop();
+    wantMic.current = false;
     const W = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
     const R = W.SpeechRecognition ?? W.webkitSpeechRecognition;
     if (!R) return;
@@ -203,6 +250,7 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
       for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said += e.results[i][0].transcript + " ";
       setAskText(said.trim());
     };
+    r.onerror = (e) => { setAskListening(false); micFail(e.error); };
     r.onend = () => {
       setAskListening(false);
       if (said.trim()) void askAsha(said.trim());
@@ -213,6 +261,7 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
   };
   const askAsha = async (message: string) => {
     if (!message.trim() || busy) return;
+    wantMic.current = false;
     rec.current?.stop();
     talker?.stop();
     setBusy("ask");
@@ -326,6 +375,7 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
                     <button key={c} type="button" disabled={!!busy} onClick={() => void askAsha(c)} className="h-8 rounded-lg border border-white/12 px-2.5 text-[12px] text-white/75 hover:border-violet-400/50 hover:text-white">{c}</button>
                   ))}
                 </div>
+                {!canSpeak && <p className="mb-2 text-[12px] text-white/50">Mic Chrome ya Edge mein chalta hai. Yahan type karein.</p>}
                 <form onSubmit={(e) => { e.preventDefault(); void askAsha(askText); }} className="mt-2 flex gap-2">
                   {canSpeak && (
                     <button type="button" onClick={askMic} aria-label={askListening ? "Stop" : "Speak to Asha"} className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px]", askListening ? "border-rose-400/60 bg-rose-500/15 text-rose-200" : "border-white/15 text-white/80 hover:border-violet-400/50")}>
@@ -341,6 +391,8 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
             )}
             <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={8} placeholder={canSpeak ? "Tap Speak and answer out loud, or type…" : "Type your answer…"} className="mt-4 min-h-[200px] w-full flex-1 resize-none rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-[15px] leading-relaxed text-white outline-none placeholder:text-white/35 focus:border-violet-400/60" />
             <div className="mt-4 flex flex-wrap items-center gap-3">
+              {!canSpeak && <p className="text-[12.5px] text-white/50">Mic Chrome ya Edge mein chalta hai. Yahan type karein.</p>}
+              {micNote && <p role="alert" className="text-[12.5px] text-amber-300">{micNote}</p>}
               {canSpeak && (
                 <button type="button" onClick={mic} className={cn("flex h-12 items-center gap-2 rounded-xl border px-4 text-[14px] font-medium transition", listening ? "border-rose-400/60 bg-rose-500/15 text-rose-200" : "border-white/15 text-white/80 hover:text-white")}>
                   <MicIcon size={16} /> {listening ? "Stop" : "Speak"}
