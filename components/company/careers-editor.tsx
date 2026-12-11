@@ -619,10 +619,10 @@ function OfferBox({ a, onChange }: { a: CareerApp; onChange: (a: CareerApp) => v
     <div className="mt-6 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.04] p-4">
       <div className="flex items-center gap-2">
         <p className="flex-1 text-[14px] font-semibold">Offer letter</p>
-        {o && <span className={cn("rounded-md px-2 py-0.5 text-[11.5px]", o.accepted ? "bg-emerald-400/15 text-emerald-300" : "bg-amber-400/12 text-amber-200")}>{o.accepted ? `Accepted ${fmtWhen(o.accepted.at)}` : `Sent ${fmtWhen(o.issuedAt)}`}</span>}
+        {o && <span className={cn("rounded-md px-2 py-0.5 text-[11.5px]", o.accepted ? "bg-emerald-400/15 text-emerald-300" : o.declined ? "bg-rose-400/15 text-rose-300" : "bg-amber-400/12 text-amber-200")}>{o.accepted ? `Accepted ${fmtWhen(o.accepted.at)}` : o.declined ? `Declined ${fmtWhen(o.declined.at)}` : `Sent ${fmtWhen(o.issuedAt)}`}</span>}
       </div>
       {o ? (
-        <p className="mt-1.5 text-[12.5px] text-white/65">{o.ref} · {o.role} · {fmtDay(o.start)} – {fmtDay(o.end)} · {o.stipend ? `${rupees(o.stipend)}/month` : "Unpaid"} · accept by {fmtDay(o.replyBy)}</p>
+        <p className="mt-1.5 text-[12.5px] text-white/65">{o.declined?.reason ? `Reason: ${o.declined.reason} · ` : ""}{o.ref} · {o.role} · {fmtDay(o.start)} – {fmtDay(o.end)} · {o.stipend ? `${rupees(o.stipend)}/month` : "Unpaid"} · accept by {fmtDay(o.replyBy)}</p>
       ) : (
         <p className="mt-1 text-[12.5px] text-white/50">Fill in the details and send. They get an email with a link to their letter (with your Udyam number and address), can download it as a PDF, and accept it there.</p>
       )}

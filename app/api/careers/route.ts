@@ -448,9 +448,25 @@ export async function POST(req: Request) {
     }
 
     /* ---------------- the applicant's offer letter (link token) ---------------- */
-    if (action === "offer-get" || action === "offer-accept") {
+    if (action === "offer-get" || action === "offer-accept" || action === "offer-decline") {
       const a = await getApp(b.token);
       if (!a?.offer) return bad("no-offer", 404);
+      if (action === "offer-decline") {
+        if (a.offer.accepted) return bad("offer-accepted", 409);
+        if (!a.offer.declined) {
+          a.offer.declined = { at: Date.now(), reason: para(b.reason, 400) };
+          a.decision = "declined";
+          await save(a);
+          const to = teamEmails();
+          if (to.length) {
+            const url = `${origin}/partner?tab=careers&app=${a.token}`;
+            const lines = [`${a.name} declined the offer for ${a.offer.role}.`, `Ref. ${a.offer.ref}`, a.offer.declined.reason ? `Reason: ${a.offer.declined.reason}` : "No reason given."];
+            await sendMails(to.map((m) => ({ to: m, subject: `Offer declined: ${a.name} · ${a.offer!.role}`, text: `${lines.join("\n")}\n\nOpen: ${url}`, html: mailHtml({ brand: "StudentOS · Careers", heading: "Offer declined", lines, button: "Open the application", url, foot: "You get this because you’re on the StudentOS team." }), replyTo: a.email }))).catch(() => 0);
+          }
+        }
+        return NextResponse.json({ name: a.name, college: a.college, offer: a.offer });
+      }
+      if (action === "offer-accept" && a.offer.declined) return bad("already-declined", 409);
       if (action === "offer-accept" && !a.offer.accepted) {
         const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
         const typed = str(b.name, 80);
@@ -561,7 +577,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ app: a, mailed });
     }
     if (action === "app-update") {
-      if (typeof b.decision === "string" && ["", "shortlisted", "rejected", "offer-sent", "hired"].includes(b.decision)) a.decision = b.decision as CareerApp["decision"];
+      if (typeof b.decision === "string" && ["", "shortlisted", "rejected", "offer-sent", "hired", "declined"].includes(b.decision)) a.decision = b.decision as CareerApp["decision"];
       if (typeof b.note === "string") a.note = para(b.note, 1500);
       const days = Math.min(14, Math.max(0, Number(b.extendDays) || 0));
       if (days) {

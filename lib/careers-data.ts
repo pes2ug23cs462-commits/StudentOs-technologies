@@ -59,7 +59,7 @@ export const DEFAULT_CAREERS: CareersDoc = { open: true, roles: DEFAULT_ROLES, u
 
 
 /* ---------- applications ---------- */
-export type CareerDecision = "" | "shortlisted" | "rejected" | "offer-sent" | "hired";
+export type CareerDecision = "" | "shortlisted" | "rejected" | "offer-sent" | "hired" | "declined";
 export type CareerStage = "invited" | "in-progress" | "completed" | "missed";
 /** The rounds an applicant goes through, in order. "live" is a video call the team books. */
 export type CareerStep = "test" | "ai" | "hr" | "live";
@@ -135,6 +135,8 @@ export type CareerOffer = {
   replyBy: string;
   issuedAt: number;
   accepted?: { at: number; name: string } | null;
+  /** the applicant said no to this offer */
+  declined?: { at: number; reason: string } | null;
 };
 export const OFFER_MODE_TEXT: Record<OfferMode, string> = {
   remote: "a remote internship",
@@ -156,7 +158,7 @@ export const offerWeeks = (o: Pick<CareerOffer, "start" | "end">) => {
 };
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export const OFFER_REPLY_TO = "hr@student-os.in";
-export const DECISION_LABEL: Record<Exclude<CareerDecision, "">, string> = { shortlisted: "Shortlisted", rejected: "Not selected", "offer-sent": "Offer sent", hired: "Hired" };
+export const DECISION_LABEL: Record<Exclude<CareerDecision, "">, string> = { shortlisted: "Shortlisted", rejected: "Not selected", "offer-sent": "Offer sent", hired: "Hired", declined: "Offer declined" };
 export const stepsOf = (a: Pick<CareerApp, "steps" | "ai">): CareerStep[] => a.steps ?? (a.ai ? ["ai"] : []);
 export const stepOf = (a: Pick<CareerApp, "at" | "ai">): CareerStep | "" => (a.at === undefined ? (a.ai ? "ai" : "") : a.at);
 /** "missed" is worked out from the time, so it is always current */

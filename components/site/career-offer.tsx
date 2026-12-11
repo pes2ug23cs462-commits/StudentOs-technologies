@@ -128,6 +128,8 @@ export function CareerOfferPage({ token }: { token: string }) {
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState("");
 
   useEffect(() => {
     careersApi<Data>("offer-get", { token })
@@ -147,7 +149,20 @@ export function CareerOfferPage({ token }: { token: string }) {
     }
   };
 
-  const late = d && !d.offer.accepted && today() > d.offer.replyBy;
+  const decline = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      setD(await careersApi<Data>("offer-decline", { token, reason }));
+      setDeclining(false);
+    } catch (e) {
+      setMsg(careersErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const late = d && !d.offer.accepted && !d.offer.declined && today() > d.offer.replyBy;
 
   return (
     <div className="offer-page app-glow min-h-dvh bg-ink text-white">
@@ -177,6 +192,8 @@ export function CareerOfferPage({ token }: { token: string }) {
             <div className="offer-chrome mt-6 rounded-2xl border border-white/10 bg-[#121118] p-5">
               {d.offer.accepted ? (
                 <p className="flex items-center gap-2 text-[14.5px] text-emerald-300"><CheckIcon size={16} /> You accepted this offer on {dateTime(d.offer.accepted.at)}. Welcome to StudentOS! We’ll write to you before your start date.</p>
+              ) : d.offer.declined ? (
+                <p className="text-[14px] text-white/70">You declined this offer on {dateTime(d.offer.declined.at)}. Thank you for letting us know. If you change your mind, write to {OFFER_REPLY_TO}.</p>
               ) : late ? (
                 <p className="text-[14px] text-white/70">The date to accept this offer ({fmtDay(d.offer.replyBy)}) has passed. Write to {OFFER_REPLY_TO} if you still want to join.</p>
               ) : (
@@ -192,7 +209,20 @@ export function CareerOfferPage({ token }: { token: string }) {
                   <button type="button" disabled={!agree || name.trim().length < 2 || busy} onClick={() => void accept()} className={cn("mt-4 h-11 rounded-xl px-5 text-[14px] font-semibold transition", agree && name.trim().length >= 2 ? "bg-accent text-black" : "bg-white/10 text-white/40")}>
                     {busy ? "Accepting…" : "Accept offer"}
                   </button>
-                  <p className="mt-3 text-[12px] text-white/45">Questions before you accept? Write to {OFFER_REPLY_TO}.</p>
+                  {declining ? (
+                    <div className="mt-5 border-t border-white/10 pt-4">
+                      <p className="text-[13.5px] font-semibold">Decline this offer?</p>
+                      <p className="mt-1 text-[12.5px] text-white/55">This tells the StudentOS team you won’t join. A reason is optional.</p>
+                      <textarea value={reason} onChange={(e) => setReason(e.target.value.slice(0, 400))} rows={2} placeholder="Reason (optional)" aria-label="Reason for declining" className="mt-2 w-full max-w-[420px] rounded-xl border border-white/12 bg-white/[0.03] px-3.5 py-2 text-[13.5px] text-white outline-none focus:border-rose-400/60" />
+                      <div className="mt-3 flex gap-2">
+                        <button type="button" disabled={busy} onClick={() => void decline()} className="h-10 rounded-xl bg-rose-500/90 px-4 text-[13.5px] font-semibold text-white disabled:opacity-50">{busy ? "Declining…" : "Yes, decline offer"}</button>
+                        <button type="button" disabled={busy} onClick={() => setDeclining(false)} className="h-10 rounded-xl border border-white/15 px-4 text-[13.5px] text-white/80">Go back</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => { setMsg(""); setDeclining(true); }} className="mt-4 ml-3 h-11 rounded-xl border border-white/15 px-5 text-[14px] font-medium text-white/75 hover:border-rose-400/50 hover:text-rose-200">Decline offer</button>
+                  )}
+                  <p className="mt-3 text-[12px] text-white/45">Questions before you decide? Write to {OFFER_REPLY_TO}.</p>
                 </>
               )}
             </div>
