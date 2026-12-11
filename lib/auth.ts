@@ -17,6 +17,7 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -60,6 +61,9 @@ export type AuthErrorCode =
   | "recent-login"
   | "domain"
   | "config"
+  | "bad-code"
+  | "code-expired"
+  | "code-wait"
   | "unknown";
 export type AuthResult = { ok: true; name: string; email: string; isNew?: boolean } | { ok: false; code: AuthErrorCode };
 export type SocialProvider = "google" | "github" | "linkedin";
@@ -77,6 +81,9 @@ export const authErrorText: Record<AuthErrorCode, { title: string; body: string 
   "recent-login": { title: "Please log in again first", body: "For your security, log out, log back in, then try again." },
   domain: { title: "This website isn’t allowed to sign in yet", body: "Add this domain in Firebase → Authentication → Settings → Authorized domains, then try again." },
   config: { title: "Sign-in isn’t set up on this deploy", body: "The Firebase settings are missing. Add the NEXT_PUBLIC_FIREBASE_… variables in Vercel and redeploy." },
+  "bad-code": { title: "That code isn’t right", body: "Check the 6 digits in your email and try again, or ask for a new code." },
+  "code-expired": { title: "That code has expired", body: "Ask for a new code and use it within 10 minutes." },
+  "code-wait": { title: "Please wait a moment", body: "You can ask for another code in 30 seconds. After 5 codes in an hour, try again later." },
   unknown: { title: "Something went wrong", body: "Please try again." },
 };
 
@@ -153,6 +160,33 @@ export async function logIn(input: { email: string; password: string; remember: 
     setRemember(input.remember);
     await setPersistence(auth, input.remember ? browserLocalPersistence : browserSessionPersistence);
     const cred = await signInWithEmailAndPassword(auth, input.email, input.password);
+    return { ok: true, name: cred.user.displayName ?? "", email: cred.user.email ?? input.email };
+  } catch (err) {
+    return { ok: false, code: toCode(err) };
+  }
+}
+
+/** Emails a 6-digit login code. Always answers ok, even for an email with no account, so it never reveals who is registered. */
+export async function sendLoginCode(email: string): Promise<{ ok: true } | { ok: false; code: AuthErrorCode }> {
+  try {
+    const res = await fetch("/api/login-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "send", email: email.trim() }) });
+    if (res.ok) return { ok: true };
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, code: j.error === "wait" ? "code-wait" : j.error === "too-many" ? "too-many" : "send-failed" };
+  } catch {
+    return { ok: false, code: "network" };
+  }
+}
+
+/** Checks the code with the server, then signs in with the token it returns. */
+export async function logInWithCode(input: { email: string; code: string; remember: boolean }): Promise<AuthResult> {
+  try {
+    const res = await fetch("/api/login-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verify", email: input.email.trim(), code: input.code }) });
+    const j = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+    if (!res.ok || !j.token) return { ok: false, code: j.error === "expired" ? "code-expired" : j.error === "too-many" ? "too-many" : j.error === "bad-code" ? "bad-code" : "unknown" };
+    setRemember(input.remember);
+    await setPersistence(auth, input.remember ? browserLocalPersistence : browserSessionPersistence);
+    const cred = await signInWithCustomToken(auth, j.token);
     return { ok: true, name: cred.user.displayName ?? "", email: cred.user.email ?? input.email };
   } catch (err) {
     return { ok: false, code: toCode(err) };

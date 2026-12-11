@@ -300,3 +300,56 @@ export async function adminDelete(path: string) {
   const res = await fetch(`${base(sa)}/${path}`, { method: "DELETE", headers: { Authorization: `Bearer ${await accessToken(sa)}` }, cache: "no-store" });
   if (!res.ok && res.status !== 404) throw new Error(`delete ${res.status}`);
 }
+
+/* ---- Passwordless sign-in (email code) ----
+   The server finds the account for an email, then signs a Firebase custom token for it.
+   The browser exchanges that token with signInWithCustomToken. Needs the same service account. */
+
+/** The Firebase account for an email: its uid, or null when there is none (or it is disabled). */
+export async function adminUserByEmail(email: string): Promise<{ uid: string; name: string } | null> {
+  const sa = account();
+  if (!sa) throw new Error("no-admin");
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(sa, "https://www.googleapis.com/auth/cloud-platform")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: [email] }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`lookup ${res.status}`);
+  const j = (await res.json()) as { users?: { localId?: string; displayName?: string; disabled?: boolean }[] };
+  const u = j.users?.[0];
+  return u?.localId && !u.disabled ? { uid: u.localId, name: u.displayName ?? "" } : null;
+}
+
+/** Marks the account's email as verified (the person just proved they own it). Best effort. */
+export async function adminMarkVerified(uid: string) {
+  const sa = account();
+  if (!sa) return;
+  await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:update`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(sa, "https://www.googleapis.com/auth/cloud-platform")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ localId: uid, emailVerified: true }),
+    cache: "no-store",
+  }).catch(() => {});
+}
+
+/** A Firebase custom token for this uid (valid for 10 minutes; the browser signs in with it at once). */
+export function adminCustomToken(uid: string): string {
+  const sa = account();
+  if (!sa) throw new Error("no-admin");
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = b64url(
+    JSON.stringify({
+      iss: sa.client_email,
+      sub: sa.client_email,
+      aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",
+      iat: now,
+      exp: now + 600,
+      uid,
+    }),
+  );
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${head}.${claim}`);
+  return `${head}.${claim}.${b64url(signer.sign(sa.private_key))}`;
+}
