@@ -98,6 +98,12 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
       .catch((e) => setErr(ioRef.current.errorText(e)));
   }, [io.key]);
   useEffect(() => () => talker?.dispose(), [talker]);
+  // leaving the page must switch the mic off
+  useEffect(() => () => {
+    wantMic.current = false;
+    rec.current?.stop();
+    askRec.current?.stop();
+  }, []);
 
   const finish = useCallback(
     async (warnings: Breach[], ended: boolean) => {
@@ -150,10 +156,10 @@ export function IvRun({ io, kind = "technical" }: { io: IvIO; kind?: IvKind }) {
 
   const start = async () => {
     enterFullscreen();
-    // ask for the mic now, on the click, so the browser prompt appears before the first question
-    navigator.mediaDevices?.getUserMedia?.({ audio: true }).then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => setMicNote(MIC_ERRORS["not-allowed"]));
     setBusy("start");
     try {
+      // ask for the mic first, before the strict mode starts, so the browser prompt can't count as a warning
+      await navigator.mediaDevices?.getUserMedia?.({ audio: true }).then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => setMicNote(MIC_ERRORS["not-allowed"]));
       const r = await io.start();
       setV(r);
     } catch (e) {

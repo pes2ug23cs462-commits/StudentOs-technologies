@@ -467,6 +467,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ name: a.name, college: a.college, offer: a.offer });
       }
       if (action === "offer-accept" && a.offer.declined) return bad("already-declined", 409);
+      // the page hides the button after the reply-by date; the server holds the same line
+      if (action === "offer-accept" && !a.offer.accepted && new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) > a.offer.replyBy) return bad("offer-late", 409);
       if (action === "offer-accept" && !a.offer.accepted) {
         const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
         const typed = str(b.name, 80);
