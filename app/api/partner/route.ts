@@ -437,10 +437,14 @@ export async function POST(req: Request) {
     if (action === "live-signal") {
       const pid = id(b.pid), room = /^[a-f0-9]{24}$/.test(str(b.room)) ? str(b.room) : "";
       if (!pid || !room) return bad("bad-request");
-      const [p, meta] = await Promise.all([adminGet(`partnerDrives/${pid}`) as Promise<PDrive | null>, adminGet(`partnerDrives/${pid}/live/${room}`) as Promise<LiveMeta | null>]);
+      // one round trip for the drive, the booking and the caller's staff record
+      const [p, meta, staff] = await Promise.all([
+        adminGet(`partnerDrives/${pid}`) as Promise<PDrive | null>,
+        adminGet(`partnerDrives/${pid}/live/${room}`) as Promise<LiveMeta | null>,
+        adminGet(`companyStaff/${me.uid}`),
+      ]);
       if (!p || !meta) return bad("no-drive", 404);
       // the recruiter of this drive's company is the host; the student it was booked for is the guest
-      const staff = await adminGet(`companyStaff/${me.uid}`);
       const side = staff && str(staff.coid, 80) === p.companyId ? "host" : me.uid === meta.uid ? "guest" : "";
       if (!side) return bad("not-allowed", 403);
       const metaOut = { at: meta.at, minutes: meta.minutes, name: meta.name, company: p.company, role: p.role, feedback: side === "host" ? meta.feedback ?? null : null };
@@ -448,6 +452,7 @@ export async function POST(req: Request) {
       const closed = slotState(meta.at, meta.minutes);
       if (closed) return NextResponse.json({ side, meta: metaOut, other: null, closed, now: Date.now() });
       const mine = `partnerDrives/${pid}/live/${room}/sig/${side}`;
+      let writing: Promise<unknown> = Promise.resolve();
       if (b.put && typeof b.put === "object") {
         const put = b.put as Record<string, unknown>;
         const sdp = (put.sdp ?? null) as Record<string, unknown> | null;
@@ -458,9 +463,13 @@ export async function POST(req: Request) {
           warnings: side === "guest" ? (Array.isArray(put.warnings) ? put.warnings : []).map((w) => str(w, 12)).filter((w) => BREACHES.includes(w)).slice(0, 30) : [],
           at: Date.now(),
         };
-        await adminSet(mine, doc as unknown as Record<string, unknown>);
+        writing = adminSet(mine, doc as unknown as Record<string, unknown>);
       }
-      const other = (await adminGet(`partnerDrives/${pid}/live/${room}/sig/${side === "host" ? "guest" : "host"}`)) as LiveSide | null;
+      // save our side and read theirs at the same time
+      const [other] = await Promise.all([
+        adminGet(`partnerDrives/${pid}/live/${room}/sig/${side === "host" ? "guest" : "host"}`) as Promise<LiveSide | null>,
+        writing,
+      ]);
       return NextResponse.json({ side, meta: metaOut, other, now: Date.now() });
     }
 

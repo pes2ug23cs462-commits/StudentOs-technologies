@@ -14,7 +14,32 @@ import { partnerApi, type LiveSide, type LiveSignal } from "@/lib/partner";
 import { slotState } from "@/lib/live-slot";
 import { cn } from "@/lib/utils";
 
-const ICE: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+const ICE: RTCIceServer[] = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
+  // a TURN relay, when set, lets calls through mobile and college networks that block direct routes
+  ...(process.env.NEXT_PUBLIC_TURN_URL
+    ? [{ urls: process.env.NEXT_PUBLIC_TURN_URL.split(","), username: process.env.NEXT_PUBLIC_TURN_USERNAME ?? "", credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL ?? "" }]
+    : []),
+];
+
+/** Set our description, then wait briefly for network candidates so they go out with it
+    in one message instead of trickling over several polls. */
+async function describe(p: RTCPeerConnection, d: RTCSessionDescriptionInit) {
+  await p.setLocalDescription(d);
+  if (p.iceGatheringState === "complete") return;
+  await new Promise<void>((done) => {
+    const t = window.setTimeout(finish, 1000);
+    function finish() {
+      window.clearTimeout(t);
+      p.removeEventListener("icegatheringstatechange", check);
+      done();
+    }
+    function check() {
+      if (p.iceGatheringState === "complete") finish();
+    }
+    p.addEventListener("icegatheringstatechange", check);
+  });
+}
 
 export type CallState = "starting" | "waiting" | "connecting" | "connected" | "lost" | "no-camera" | "ended" | "early" | "over";
 
@@ -103,9 +128,10 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
           // the student (re)joined after our offer: start again with a new offer
           if (o?.need && o.need > (me.current.sdp?.v ?? 0)) {
             const np = fresh();
+            me.current = { ...me.current, sdp: null, cands: [] };
             const offer = await np.createOffer();
-            await np.setLocalDescription(offer);
-            me.current = { ...me.current, sdp: { type: "offer", sdp: offer.sdp!, v: Date.now() }, cands: [] };
+            await describe(np, offer);
+            me.current = { ...me.current, sdp: { type: "offer", sdp: offer.sdp!, v: Date.now() } };
             applied.current = 0;
             dirty.current = true;
             setState("connecting");
@@ -116,10 +142,11 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
         } else if (o?.sdp?.type === "offer" && applied.current !== o.sdp.v) {
           const np = applied.current ? fresh() : p;
           await np.setRemoteDescription({ type: "offer", sdp: o.sdp.sdp });
+          me.current = { ...me.current, cands: [] };
           const ans = await np.createAnswer();
-          await np.setLocalDescription(ans);
+          await describe(np, ans);
           applied.current = o.sdp.v;
-          me.current = { ...me.current, sdp: { type: "answer", sdp: ans.sdp!, v: o.sdp.v }, cands: [] };
+          me.current = { ...me.current, sdp: { type: "answer", sdp: ans.sdp!, v: o.sdp.v } };
           dirty.current = true;
           setState("connecting");
         }
@@ -135,8 +162,9 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
         setErr(e instanceof Error ? e.message : "failed");
       }
       // fast while connecting; slow once the call is up (saves server reads)
+      // something new of ours to send: send it now rather than after the wait
       const up = pc.current?.connectionState === "connected";
-      timer = window.setTimeout(() => void tick(), up ? 8000 : 1200);
+      timer = window.setTimeout(() => void tick(), up ? 8000 : dirty.current ? 0 : 600);
     };
 
     const endAll = (st: CallState) => {
@@ -162,13 +190,13 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
           timer = window.setTimeout(() => void peek(), Math.min(Math.max(wait + 500, 1000), 20000));
           return;
         }
-        start();
+        start(r);
       } catch (e) {
         setErr(e instanceof Error ? e.message : "failed");
         timer = window.setTimeout(() => void peek(), 5000);
       }
     };
-    const start = () => navigator.mediaDevices
+    const start = (r: LiveSignal) => navigator.mediaDevices
       ?.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: { echoCancellation: true, noiseSuppression: true } })
       .then(async (st) => {
         if (dead) return st.getTracks().forEach((t) => t.stop());
@@ -178,14 +206,13 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
           void local.current.play().catch(() => {});
         }
         const p = fresh();
-        // first contact decides our side; the host makes the offer, the guest asks for one
-        const r = await sigRef.current({ pid, room });
+        // the first answer already told us our side; the host makes the offer, the guest asks for one
         side.current = r.side;
-        setInfo(r);
         if (r.side === "host") {
+          me.current = { sdp: null, cands: [], need: 0 };
           const offer = await p.createOffer();
-          await p.setLocalDescription(offer);
-          me.current = { sdp: { type: "offer", sdp: offer.sdp!, v: Date.now() }, cands: [], need: 0 };
+          await describe(p, offer);
+          me.current = { ...me.current, sdp: { type: "offer", sdp: offer.sdp!, v: Date.now() } };
         } else {
           me.current = { sdp: null, cands: [], need: Date.now(), warnings: [] };
         }
