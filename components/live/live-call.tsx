@@ -14,13 +14,17 @@ import { partnerApi, type LiveSide, type LiveSignal } from "@/lib/partner";
 import { slotState } from "@/lib/live-slot";
 import { cn } from "@/lib/utils";
 
-const ICE: RTCIceServer[] = [
-  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
-  // a TURN relay, when set, lets calls through mobile and college networks that block direct routes
-  ...(process.env.NEXT_PUBLIC_TURN_URL
-    ? [{ urls: process.env.NEXT_PUBLIC_TURN_URL.split(","), username: process.env.NEXT_PUBLIC_TURN_USERNAME ?? "", credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL ?? "" }]
-    : []),
-];
+const STUN_ONLY: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+
+/** STUN plus the TURN relay from /api/ice (read on the server, so no rebuild is needed). */
+let iceCache: Promise<{ iceServers: RTCIceServer[]; turn: boolean }> | null = null;
+const loadIce = () =>
+  (iceCache ??= fetch("/api/ice", { cache: "no-store" })
+    .then((r) => r.json() as Promise<{ iceServers: RTCIceServer[]; turn: boolean }>)
+    .catch(() => {
+      iceCache = null;
+      return { iceServers: STUN_ONLY, turn: false };
+    }));
 
 /** Set our description, then wait briefly for network candidates so they go out with it
     in one message instead of trickling over several polls. */
@@ -67,6 +71,8 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
   const dirty = useRef(true);
   const warnRef = useRef<string[]>([]);
   warnRef.current = opts.warnings ?? [];
+  const ice = useRef<RTCIceServer[]>(STUN_ONLY);
+  const [turn, setTurn] = useState<boolean | null>(null);
   const lostSince = useRef(0); // when the route between us broke; 0 while it's fine
   const grace = useRef(0);
   const [mic, setMic] = useState(true);
@@ -74,7 +80,7 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
 
   const fresh = useCallback(() => {
     pc.current?.close();
-    const p = new RTCPeerConnection({ iceServers: ICE });
+    const p = new RTCPeerConnection({ iceServers: ice.current });
     stream.current?.getTracks().forEach((t) => p.addTrack(t, stream.current!));
     p.ontrack = (e) => {
       if (remote.current && remote.current.srcObject !== e.streams[0]) {
@@ -218,6 +224,10 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
       .then(async (st) => {
         if (dead) return st.getTracks().forEach((t) => t.stop());
         stream.current = st;
+        const cfg = await loadIce();
+        if (dead) return st.getTracks().forEach((t) => t.stop());
+        ice.current = cfg.iceServers;
+        setTurn(cfg.turn);
         if (local.current) {
           local.current.srcObject = st;
           void local.current.play().catch(() => {});
@@ -273,7 +283,7 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
     const t = new Set((cands ?? []).map((c) => / typ (\w+)/.exec(c.candidate ?? "")?.[1]).filter(Boolean));
     return t.size ? [t.has("relay") ? "relay" : "", t.has("srflx") || t.has("prflx") ? "public" : "", t.has("host") ? "local" : ""].filter(Boolean).join("+") : "none";
   };
-  const net = `You: ${kinds(me.current.cands)} · Other side: ${other ? kinds(other.cands) : "not here"}`;
+  const net = `Relay (TURN): ${turn === null ? "…" : turn ? "on" : "off"} · You: ${kinds(me.current.cands)} · Other side: ${other ? kinds(other.cands) : "not here"}`;
   return { state, info, other, err, net, local, remote, mic, cam, toggleMic, toggleCam, hangUp };
 }
 
