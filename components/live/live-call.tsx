@@ -28,7 +28,7 @@ async function describe(p: RTCPeerConnection, d: RTCSessionDescriptionInit) {
   await p.setLocalDescription(d);
   if (p.iceGatheringState === "complete") return;
   await new Promise<void>((done) => {
-    const t = window.setTimeout(finish, 1000);
+    const t = window.setTimeout(finish, 700);
     function finish() {
       window.clearTimeout(t);
       p.removeEventListener("icegatheringstatechange", check);
@@ -67,6 +67,8 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
   const dirty = useRef(true);
   const warnRef = useRef<string[]>([]);
   warnRef.current = opts.warnings ?? [];
+  const lostSince = useRef(0); // when the route between us broke; 0 while it's fine
+  const grace = useRef(0);
   const [mic, setMic] = useState(true);
   const [cam, setCam] = useState(true);
 
@@ -87,12 +89,23 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
     };
     p.onconnectionstatechange = () => {
       const s = p.connectionState;
-      if (ended.current) return;
-      if (s === "connected") setState("connected");
-      else if (s === "failed" || s === "disconnected") setState("lost");
+      if (ended.current || pc.current !== p) return;
+      window.clearTimeout(grace.current);
+      if (s === "connected") {
+        lostSince.current = 0;
+        setState("connected");
+      } else if (s === "failed") {
+        lostSince.current ||= Date.now();
+        setState("lost");
+      } else if (s === "disconnected") {
+        // a short network blip often heals by itself: only call it dropped after a few seconds
+        lostSince.current ||= Date.now();
+        grace.current = window.setTimeout(() => p.connectionState === "disconnected" && setState("lost"), 4000);
+      }
     };
     pc.current = p;
     added.current = 0;
+    lostSince.current = 0;
     return p;
   }, []);
 
@@ -126,7 +139,10 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
         const p = pc.current!;
         if (r.side === "host") {
           // the student (re)joined after our offer: start again with a new offer
-          if (o?.need && o.need > (me.current.sdp?.v ?? 0)) {
+          // or the route between us failed: try again with a fresh offer (at most every 6 s)
+          const broken = p.connectionState === "failed" || p.iceConnectionState === "failed" || (lostSince.current > 0 && Date.now() - lostSince.current > 6000);
+          const failed = broken && Date.now() - (me.current.sdp?.v ?? 0) > 6000;
+          if ((o?.need && o.need > (me.current.sdp?.v ?? 0)) || failed) {
             const np = fresh();
             me.current = { ...me.current, sdp: null, cands: [] };
             const offer = await np.createOffer();
@@ -162,9 +178,10 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
         setErr(e instanceof Error ? e.message : "failed");
       }
       // fast while connecting; slow once the call is up (saves server reads)
-      // something new of ours to send: send it now rather than after the wait
+      // something new of ours to send: send it now. Once the call is up, keep checking every
+      // few seconds so a refresh on the other side is picked up quickly.
       const up = pc.current?.connectionState === "connected";
-      timer = window.setTimeout(() => void tick(), up ? 8000 : dirty.current ? 0 : 600);
+      timer = window.setTimeout(() => void tick(), dirty.current ? 0 : up ? 2500 : 500);
     };
 
     const endAll = (st: CallState) => {
@@ -251,7 +268,13 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
     stream.current?.getTracks().forEach((t) => t.stop());
     setState("ended");
   };
-  return { state, info, other, err, local, remote, mic, cam, toggleMic, toggleCam, hangUp };
+  // which routes each side found: shown while connecting so a stuck call can be explained
+  const kinds = (cands?: RTCIceCandidateInit[]) => {
+    const t = new Set((cands ?? []).map((c) => / typ (\w+)/.exec(c.candidate ?? "")?.[1]).filter(Boolean));
+    return t.size ? [t.has("relay") ? "relay" : "", t.has("srflx") || t.has("prflx") ? "public" : "", t.has("host") ? "local" : ""].filter(Boolean).join("+") : "none";
+  };
+  const net = `You: ${kinds(me.current.cands)} · Other side: ${other ? kinds(other.cands) : "not here"}`;
+  return { state, info, other, err, net, local, remote, mic, cam, toggleMic, toggleCam, hangUp };
 }
 
 export function CallStage({ call, otherName, className, onEnd }: { call: ReturnType<typeof useLiveCall>; otherName: string; className?: string; onEnd?: () => void }) {
@@ -260,7 +283,7 @@ export function CallStage({ call, otherName, className, onEnd }: { call: ReturnT
     waiting: `Waiting for ${otherName} to join…`,
     connecting: "Connecting…",
     connected: "",
-    lost: "The call dropped. It reconnects when both of you are on this page; refresh if it doesn’t.",
+    lost: "The call dropped. Reconnecting by itself… If it doesn’t join in a minute, refresh this page.",
     "no-camera": "Allow camera and microphone for this site, then refresh.",
     ended: "You ended the call. Camera and mic are off.",
     early: "",
@@ -278,6 +301,7 @@ export function CallStage({ call, otherName, className, onEnd }: { call: ReturnT
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
           {!["lost", "no-camera", "ended", "early", "over"].includes(call.state) && <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-accent" />}
           <p className="max-w-[360px] text-[14px] text-white/70">{msg[call.state]}</p>
+          {(call.state === "connecting" || call.state === "lost") && <p className="text-[11px] text-white/40">{call.net}</p>}
           {call.state === "ended" && m && !slotState(m.at, m.minutes) && <button type="button" onClick={() => window.location.reload()} className="h-9 rounded-lg border border-white/15 px-4 text-[13px] text-white hover:border-white/35">Rejoin</button>}
         </div>
       )}
