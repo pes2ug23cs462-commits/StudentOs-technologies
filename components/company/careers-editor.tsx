@@ -351,6 +351,23 @@ function Apps({ openApp }: { openApp?: string | null }) {
       setBusy("");
     }
   };
+  const remove = async (tokens: string[]) => {
+    setBusy("delete");
+    let done = 0;
+    try {
+      for (const token of tokens) {
+        await careersApi("app-delete", { token }, true);
+        done++;
+      }
+      actions.toast(`${done} application${done === 1 ? "" : "s"} deleted.`);
+    } catch (e) {
+      actions.toast(done ? `${done} deleted, then: ${careersErrorText(e)}` : careersErrorText(e));
+    } finally {
+      setSel(new Set());
+      setBusy("");
+      await load();
+    }
+  };
   const reject = async (tokens: string[]) => {
     setBusy("reject");
     try {
@@ -413,6 +430,7 @@ function Apps({ openApp }: { openApp?: string | null }) {
             <Button size="sm" variant="primary" loading={busy === "advance"} onClick={() => void advance(picked.map((a) => a.token))}>Move to next round</Button>
             <Button size="sm" onClick={() => setBooking(true)}>Book live interviews</Button>
             <Button size="sm" variant="ghost" loading={busy === "reject"} onClick={() => window.confirm(`Mark ${picked.length} as not selected?`) && void reject(picked.map((a) => a.token))}>Not selected</Button>
+            <Button size="sm" variant="ghost" loading={busy === "delete"} onClick={() => window.confirm(`Delete ${picked.length} application${picked.length === 1 ? "" : "s"}? Their answers, scores and resumes are removed. This can’t be undone.`) && void remove(picked.map((a) => a.token))} className="text-rose-300">Delete</Button>
             <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear</Button>
           </div>
         )}
@@ -791,7 +809,7 @@ function AppDrawer({ a, onClose, onChange, onDelete, onAdvance }: { a: CareerApp
           <Label htmlFor="cn">Team notes</Label>
           <Textarea id="cn" rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== a.note && void run("app-update", { note }, "Note saved.")} placeholder="Only the team sees this" />
         </div>
-        <button type="button" onClick={() => window.confirm(`Delete ${a.name}’s application? This can’t be undone.`) && void careersApi("app-delete", { token: a.token }, true).then(() => { onDelete(); actions.toast("Application deleted."); }).catch((e) => actions.toast(careersErrorText(e)))} className="mt-6 text-[12.5px] text-rose-300 hover:underline">Delete application</button>
+        <button type="button" onClick={() => window.confirm(`Delete ${a.name}’s application? This can’t be undone.`) && void careersApi("app-delete", { token: a.token }, true).then(() => { onDelete(); actions.toast("Application deleted."); }).catch((e) => actions.toast(careersErrorText(e)))} className="mt-6 h-9 rounded-lg border border-rose-400/30 px-4 text-[13px] font-medium text-rose-300 hover:bg-rose-400/10">Delete application</button>
       </aside>
     </div>
   );
