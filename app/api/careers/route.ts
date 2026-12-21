@@ -216,6 +216,7 @@ async function tellApplicant(a: CareerApp, origin: string, step: CareerStep, fir
   };
   const when = step === "live" && a.live ? `On ${fmtWhen(a.live.at)} (IST), ${a.live.minutes} minutes. You can join only during this time, not before or after.` : `Open it between ${fmtWhen(a.start)} and ${fmtWhen(a.end)} (IST).`;
   const lines = [first ? `Hi ${a.name}, thanks for applying for ${a.role}.` : `Hi ${a.name}, good news: you’re through to the next round for ${a.role}.`, `Next is ${what[step]}.`, when];
+  if (step === "live") lines.push("Please join from a WiFi network (not mobile data), in Chrome, with any VPN turned off. Mobile data often can’t connect the video call.");
   await sendMails([
     {
       to: a.email,

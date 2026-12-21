@@ -57,6 +57,7 @@ export function LiveStudent({ pid, room, signal, other = "the recruiter" }: { pi
         <p className="text-[12px] font-semibold tracking-wide text-accent uppercase">Live interview on StudentOS</p>
         <h1 className="mt-1 text-[24px] font-semibold text-white">Join your interview</h1>
         <p className="mt-1 text-[13.5px] text-white/60">A video call with {other}, right here. Use Chrome or Edge with a working camera and mic.</p>
+        <p className="mt-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-[13px] text-white/75">Join from <b className="text-white">WiFi</b>, not mobile data, and turn off any VPN. On mobile data the call often can’t connect.</p>
         <div className="mt-5 rounded-xl border border-amber-400/25 bg-amber-400/[0.05] p-4">
           <p className="flex items-center gap-2 text-[13.5px] font-semibold text-amber-100"><ShieldIcon size={15} /> Strict mode</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-white/70">

@@ -269,9 +269,9 @@ export function CallStage({ call, otherName, className, onEnd }: { call: ReturnT
   const msg: Record<CallState, string> = {
     starting: "Starting your camera…",
     waiting: `Waiting for ${otherName} to join…`,
-    connecting: "Connecting…",
+    connecting: "Connecting… If this takes more than a minute, both of you should switch to WiFi (not mobile data), turn off any VPN and refresh.",
     connected: "",
-    lost: "The call dropped. Reconnecting by itself… If it doesn’t join in a minute, refresh this page.",
+    lost: "The call dropped. Reconnecting by itself… If it doesn’t join in a minute, switch to WiFi (not mobile data) and refresh this page.",
     "no-camera": "Allow camera and microphone for this site, then refresh.",
     ended: "You ended the call. Camera and mic are off.",
     early: "",
