@@ -25,7 +25,6 @@
    application (questions once, report once), so the public endpoints can't be used
    as a free AI. */
 
-import { dailyRoom } from "@/lib/server/daily";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { slotState } from "@/lib/live-slot";
@@ -326,8 +325,7 @@ export async function POST(req: Request) {
         await adminSet(`${base}/${side}`, doc as unknown as Record<string, unknown>);
       }
       const other = (await adminGet(`${base}/${side === "host" ? "guest" : "host"}`)) as LiveSide | null;
-      const video = (await dailyRoom(`career:${a.token}`, metaOut.at, metaOut.minutes)) ?? undefined;
-      return NextResponse.json({ side, meta: metaOut, other, now: Date.now(), video });
+      return NextResponse.json({ side, meta: metaOut, other, now: Date.now() });
     }
 
     /* ---------------- the applicant's rounds (link token) ---------------- */
