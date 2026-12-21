@@ -11,6 +11,7 @@
    Data: partnerDrives/{pid}, companies/{coid}, companyCodes/{code}, companyStaff/{uid},
    colleges/{cid}/partner/{pid} (read by the college's staff). */
 
+import { dailyRoom } from "@/lib/server/daily";
 import { NextResponse } from "next/server";
 import { slotState } from "@/lib/live-slot";
 import { verifyIdUser } from "@/lib/server/auth";
@@ -470,7 +471,8 @@ export async function POST(req: Request) {
         adminGet(`partnerDrives/${pid}/live/${room}/sig/${side === "host" ? "guest" : "host"}`) as Promise<LiveSide | null>,
         writing,
       ]);
-      return NextResponse.json({ side, meta: metaOut, other, now: Date.now() });
+      const video = (await dailyRoom(`partner:${pid}:${room}`, metaOut.at, metaOut.minutes)) ?? undefined;
+      return NextResponse.json({ side, meta: metaOut, other, now: Date.now(), video });
     }
 
     /* ---------------- a student takes a company's online test ---------------- */

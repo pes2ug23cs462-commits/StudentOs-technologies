@@ -45,7 +45,7 @@ async function describe(p: RTCPeerConnection, d: RTCSessionDescriptionInit) {
   });
 }
 
-export type CallState = "starting" | "waiting" | "connecting" | "connected" | "lost" | "no-camera" | "ended" | "early" | "over";
+export type CallState = "starting" | "waiting" | "connecting" | "connected" | "lost" | "no-camera" | "ended" | "early" | "over" | "video";
 
 /** `signal` sends the connection messages; by default to /api/partner (company drives). */
 export type Signal = (body: Record<string, unknown>) => Promise<LiveSignal>;
@@ -73,6 +73,7 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
   warnRef.current = opts.warnings ?? [];
   const ice = useRef<RTCIceServer[]>(STUN_ONLY);
   const [turn, setTurn] = useState<boolean | null>(null);
+  const [video, setVideo] = useState(""); // hosted call room (Daily), when the server offers one
   const lostSince = useRef(0); // when the route between us broke; 0 while it's fine
   const grace = useRef(0);
   const [mic, setMic] = useState(true);
@@ -213,11 +214,34 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
           timer = window.setTimeout(() => void peek(), Math.min(Math.max(wait + 500, 1000), 20000));
           return;
         }
+        if (r.video) return hosted(r);
         start(r);
       } catch (e) {
         setErr(e instanceof Error ? e.message : "failed");
         timer = window.setTimeout(() => void peek(), 5000);
       }
+    };
+    // hosted call: the video runs in Daily's frame; we only keep passing the strict-mode warnings
+    // to the recruiter and watch for the slot to end
+    const hosted = (r: LiveSignal) => {
+      side.current = r.side;
+      setVideo(r.video!);
+      setState("video");
+      const loop = async () => {
+        if (dead) return;
+        try {
+          const put = r.side === "guest" ? { sdp: null, cands: [], need: 0, warnings: warnRef.current } : undefined;
+          const x = await sigRef.current(put ? { pid, room, put } : { pid, room });
+          if (dead) return;
+          setInfo(x);
+          setOther(x.other);
+          if (x.closed === "over") return endAll("over");
+        } catch {
+          /* try again on the next round */
+        }
+        timer = window.setTimeout(() => void loop(), 4000);
+      };
+      timer = window.setTimeout(() => void loop(), 4000);
     };
     const start = (r: LiveSignal) => navigator.mediaDevices
       ?.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: { echoCancellation: true, noiseSuppression: true } })
@@ -284,7 +308,7 @@ export function useLiveCall(pid: string, room: string, opts: { warnings?: string
     return t.size ? [t.has("relay") ? "relay" : "", t.has("srflx") || t.has("prflx") ? "public" : "", t.has("host") ? "local" : ""].filter(Boolean).join("+") : "none";
   };
   const net = `Relay (TURN): ${turn === null ? "…" : turn ? "on" : "off"} · You: ${kinds(me.current.cands)} · Other side: ${other ? kinds(other.cands) : "not here"}`;
-  return { state, info, other, err, net, local, remote, mic, cam, toggleMic, toggleCam, hangUp };
+  return { state, info, other, err, net, video, local, remote, mic, cam, toggleMic, toggleCam, hangUp };
 }
 
 export function CallStage({ call, otherName, className, onEnd }: { call: ReturnType<typeof useLiveCall>; otherName: string; className?: string; onEnd?: () => void }) {
@@ -298,6 +322,7 @@ export function CallStage({ call, otherName, className, onEnd }: { call: ReturnT
     ended: "You ended the call. Camera and mic are off.",
     early: "",
     over: "The interview time is over. The call has ended and camera and mic are off.",
+    video: "",
   };
   const m = call.info?.meta;
   // outside the slot there's no camera and nothing to control
@@ -306,8 +331,17 @@ export function CallStage({ call, otherName, className, onEnd }: { call: ReturnT
   if (m) msg.early = `The interview opens at ${at} and runs ${m.minutes} minutes. This page connects by itself at that time; keep it open.`;
   return (
     <div className={cn("relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#07070a]", className)}>
-      <video ref={call.remote} playsInline autoPlay aria-label={`${otherName}’s video`} className="h-full w-full object-cover" />
-      {call.state !== "connected" && (
+      {call.state === "video" && call.video ? (
+        <iframe
+          src={`${call.video}?embed=true`}
+          title={`Video call with ${otherName}`}
+          allow="camera; microphone; fullscreen; display-capture; autoplay; speaker-selection"
+          className="absolute inset-0 h-full w-full border-0"
+        />
+      ) : (
+        <video ref={call.remote} playsInline autoPlay aria-label={`${otherName}’s video`} className="h-full w-full object-cover" />
+      )}
+      {call.state !== "connected" && call.state !== "video" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
           {!["lost", "no-camera", "ended", "early", "over"].includes(call.state) && <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-accent" />}
           <p className="max-w-[360px] text-[14px] text-white/70">{msg[call.state]}</p>
@@ -315,15 +349,15 @@ export function CallStage({ call, otherName, className, onEnd }: { call: ReturnT
           {call.state === "ended" && m && !slotState(m.at, m.minutes) && <button type="button" onClick={() => window.location.reload()} className="h-9 rounded-lg border border-white/15 px-4 text-[13px] text-white hover:border-white/35">Rejoin</button>}
         </div>
       )}
-      <video ref={call.local} muted playsInline autoPlay aria-label="Your video" className={cn("absolute right-3 bottom-3 aspect-video w-[24%] min-w-[140px] rounded-xl border border-white/15 bg-black object-cover -scale-x-100 shadow-xl", off && "hidden")} />
-      <div className={cn("absolute bottom-3 left-3 flex gap-2", off && "hidden")}>
+      <video ref={call.local} muted playsInline autoPlay aria-label="Your video" className={cn("absolute right-3 bottom-3 aspect-video w-[24%] min-w-[140px] rounded-xl border border-white/15 bg-black object-cover -scale-x-100 shadow-xl", (off || call.state === "video") && "hidden")} />
+      <div className={cn("absolute flex gap-2", call.state === "video" ? "top-3 left-3" : "bottom-3 left-3", off && "hidden")}>
         {!["ended", "over", "early"].includes(call.state) && (
           <button type="button" onClick={() => (onEnd ? onEnd() : window.confirm("End the interview for you? Your camera and mic turn off.") && call.hangUp())} className="h-10 rounded-xl bg-rose-600 px-3.5 text-[12.5px] font-semibold text-[#ffffff] hover:bg-rose-500">End interview</button>
         )}
-        <button type="button" onClick={call.toggleMic} className={cn("h-10 rounded-xl px-3.5 text-[12.5px] font-medium backdrop-blur", call.mic ? "bg-white/15 text-white" : "bg-rose-500/80 text-white")}>{call.mic ? "Mute" : "Unmute"}</button>
-        <button type="button" onClick={call.toggleCam} className={cn("h-10 rounded-xl px-3.5 text-[12.5px] font-medium backdrop-blur", call.cam ? "bg-white/15 text-white" : "bg-rose-500/80 text-white")}>{call.cam ? "Camera off" : "Camera on"}</button>
+        <button type="button" onClick={call.toggleMic} hidden={call.state === "video"} className={cn("h-10 rounded-xl px-3.5 text-[12.5px] font-medium backdrop-blur", call.mic ? "bg-white/15 text-white" : "bg-rose-500/80 text-white")}>{call.mic ? "Mute" : "Unmute"}</button>
+        <button type="button" onClick={call.toggleCam} hidden={call.state === "video"} className={cn("h-10 rounded-xl px-3.5 text-[12.5px] font-medium backdrop-blur", call.cam ? "bg-white/15 text-white" : "bg-rose-500/80 text-white")}>{call.cam ? "Camera off" : "Camera on"}</button>
       </div>
-      {call.state === "connected" && m && <TimeLeft end={m.at + m.minutes * 60_000} />}
+      {(call.state === "connected" || call.state === "video") && m && <TimeLeft end={m.at + m.minutes * 60_000} />}
       {call.state === "connected" && <span className="absolute top-3 left-3 rounded-lg bg-black/55 px-2.5 py-1 text-[12px] text-white"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-400" />{otherName}</span>}
     </div>
   );
